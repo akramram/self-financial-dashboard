@@ -4,7 +4,7 @@ import { formatIdr } from '../lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, CreditCard, Receipt, Pencil, Trash2, CheckCircle2, Circle, RotateCcw, CalendarClock } from 'lucide-react';
+import { Wallet, CreditCard, Receipt, Pencil, Trash2, CheckCircle2, Circle, RotateCcw, CalendarClock, Scissors } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -17,6 +17,8 @@ interface Props {
   onRepeat: (tx: Transaction) => void;
   /** Convert this transaction into a recurring installment. */
   onConvertToInstallment?: (tx: Transaction) => void;
+  /** Split one payment across several categories. */
+  onSplit?: (tx: Transaction) => void;
 }
 
 const DISMISS_THRESHOLD = 90; // px of downward drag before the sheet dismisses
@@ -38,6 +40,7 @@ export default function TransactionDetailSheet({
   onDelete,
   onRepeat,
   onConvertToInstallment,
+  onSplit,
 }: Props) {
   const contentRef = React.useRef<HTMLDivElement | null>(null);
   const drag = React.useRef<{ startY: number; startX: number; startScroll: number; pointerId: number; active: boolean } | null>(null);
@@ -193,7 +196,7 @@ export default function TransactionDetailSheet({
           </div>
         ) : null}
 
-        <div className="px-6 pb-6 pt-2 grid grid-cols-3 gap-3">
+        <div className="px-6 pb-6 pt-2 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Button
             variant="outline"
             onClick={() => onEdit(transaction)}
@@ -208,6 +211,18 @@ export default function TransactionDetailSheet({
           >
             <RotateCcw className="w-4 h-4 mr-1.5" /> Repeat
           </Button>
+          {onSplit ? (
+            <Button
+              variant="outline"
+              onClick={() => {
+                onClose();
+                onSplit(transaction);
+              }}
+              className="h-11 bg-slate-100 dark:bg-white/[0.05] border-slate-300 dark:border-white/[0.1] text-slate-700 dark:text-white/80 hover:bg-slate-200 dark:hover:bg-white/[0.1]"
+            >
+              <Scissors className="w-4 h-4 mr-1.5" /> Bagi
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             onClick={() => onDelete(transaction)}

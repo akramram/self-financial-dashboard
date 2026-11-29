@@ -9,6 +9,7 @@ import SortableHeader from './SortableHeader';
 import EditTransactionDialog from './EditTransactionDialog';
 import TransactionDetailSheet from './TransactionDetailSheet';
 import ConvertToInstallmentModal from './ConvertToInstallmentModal';
+import SplitTransactionDialog from './SplitTransactionDialog';
 import { Search, SlidersHorizontal, Download, X, Filter, ChevronDown, ChevronRight, FileJson, FileSpreadsheet, CalendarClock, Check } from 'lucide-react';
 import { useConfirm } from './ConfirmDialog';
 import { toast } from 'sonner';
@@ -125,6 +126,7 @@ export default function TransactionTable({ transactions, showMonth = true, perio
   const [editForm, setEditForm] = useState<Partial<Transaction>>({});
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
   const [installmentTx, setInstallmentTx] = useState<Transaction | null>(null);
+  const [splitTx, setSplitTx] = useState<Transaction | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkCategory, setBulkCategory] = useState<string>('');
   // Mobile card list has no header checkbox row, so selection needs its own mode.
@@ -1171,7 +1173,23 @@ export default function TransactionTable({ transactions, showMonth = true, perio
           }
         }}
         onConvertToInstallment={(tx) => setInstallmentTx(tx)}
+        onSplit={(tx) => setSplitTx(tx)}
       />
+
+      {splitTx && (
+        <SplitTransactionDialog
+          open={!!splitTx}
+          transaction={localTx.find(t => t.id === splitTx.id) ?? splitTx}
+          categories={categoryOptions}
+          onClose={() => setSplitTx(null)}
+          onSuccess={() => {
+            toast.success('Transaksi berhasil dibagi');
+            fetchTransactions().then(setLocalTx).catch(() => {});
+            fetchCategories().then(setCategories).catch(() => {});
+            notifyDataChanged('transactions');
+          }}
+        />
+      )}
 
       {editingId && (
         <EditTransactionDialog

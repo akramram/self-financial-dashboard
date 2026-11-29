@@ -3243,3 +3243,13 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Testing:** `tx-table-mobile-select.test.tsx` (4 test: toggle Select/Done, tap kartu menandai baris, quick Paid tersembunyi, All on page + reset). Suite **888 test / 110 files** hijau, `npm run build` Complete.
 - **Antislop:** tanpa warna baru, tanpa badge dekoratif, semua target tap ≥44px, kontras AA light+dark, mode seleksi hanya muncul saat diminta.
 - **Git workflow:** branch `feat/innovation-mobile-bulk-select` → PR → merge; deploy PM2 (stop → delete → rm dist → build → start) + curl.
+
+## 2026-11-29 — Inovasi harian: bagi satu transaksi ke beberapa kategori
+
+### Hasil
+- Satu pembayaran (mis. belanja bulanan di Indomaret, transfer gabungan) sering menutup beberapa kategori sekaligus. Sebelumnya pilihannya hanya mengganti kategori (satu baris) atau mencatat ulang manual. Kini sheet detail transaksi punya tombol **Bagi** → dialog `SplitTransactionDialog`: baris kategori + nominal, tombol **Tambah baris**, **Bagi rata** (sisa pembulatan jatuh di baris pertama supaya total tetap pas), indikator **Sisa** live (`role=status`, `aria-live=polite`).
+- Simpan baru aktif saat total baris = nominal transaksi, minimal 2 baris, semua nominal > 0, dan semua kategori terisi. Baris pertama menulis ulang transaksi asli (ID + `created_time` tetap, jadi heatmap kalender tidak bergeser); baris tambahan dibuat sebagai transaksi baru di periode & tanggal yang sama.
+- Urutan tulis: baris baru dibuat **dulu**, transaksi asli di-update **terakhir** — kalau POST gagal di tengah jalan, nominal asli tidak berubah (tidak ada uang hilang). Error API ditampilkan inline, dialog tetap terbuka.
+- **Testing:** `split-transaction.test.tsx` (7 test: matematika `splitEvenly`/`splitRemainder`/`validateSplit`, prefill, blokir simpan saat belum balance, Bagi rata, urutan POST→PUT payload, error 500). Suite **895 test / 111 files** hijau, `npm run build` Complete.
+- **Antislop:** tanpa warna baru, target tap 44px, kontras AA light+dark (`mint-700`/`red-600` + pasangan `dark:`), tidak ada kontrol mati (tombol Bagi disabled sampai valid), copy spesifik bukan filler.
+- **Git workflow:** branch `feat/innovation-split-transaction` → PR → merge; deploy PM2 (stop → delete → rm dist → build → start) + curl.
