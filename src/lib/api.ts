@@ -102,6 +102,41 @@ export async function repeatTransactionApi(tx: Transaction): Promise<Response> {
   });
 }
 
+/**
+ * Split one transaction into several category lines: line 0 rewrites the
+ * original (keeps its id + created_time), the rest become new rows in the same
+ * period/day. New rows are created BEFORE the original is rewritten, so a
+ * mid-way failure leaves the original amount intact.
+ */
+export async function splitTransactionApi(
+  tx: Transaction,
+  lines: { amount: number; category: string }[],
+): Promise<void> {
+  const [first, ...rest] = lines;
+  for (const line of rest) {
+    const res = await fetch('/api/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        period_id: tx.period_id,
+        date: tx.date,
+        title: tx.title,
+        category: line.category,
+        amount: line.amount,
+        currency: tx.currency || 'IDR',
+        type: tx.type,
+        payment_method: tx.payment_method,
+        done: tx.done,
+        notes: tx.notes,
+        created_time: tx.created_time,
+        force: true,
+      }),
+    });
+    await assertOk(res, 'Bagi transaksi');
+  }
+  await updateTransactionApi(tx.id, { amount: first.amount, category: first.category });
+}
+
 export async function fetchNetworth(): Promise<NetworthRecord[]> {
   const res = await fetch('/api/networth');
   return res.json();

@@ -46,6 +46,7 @@ import UpcomingBills from './UpcomingBills';
 import GoalsSnapshot from './GoalsSnapshot';
 import TransactionDetailSheet from './TransactionDetailSheet';
 import ConvertToInstallmentModal from './ConvertToInstallmentModal';
+import SplitTransactionDialog from './SplitTransactionDialog';
 import HealthChip from './HealthChip';
 import KseiCard, { type KseiCardData } from './KseiCard';
 import SectionNavRail from './SectionNavRail';
@@ -118,6 +119,7 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
   const [healthData, setHealthData] = useState<{ overall: number; grade: string; gradeColor: string; trend?: string; prevScore?: number | null } | null>(null);
   const [kseiData, setKseiData] = useState<KseiCardData | null>(null);
   const [detailTx, setDetailTx] = useState<Transaction | null>(null);
+  const [splitTx, setSplitTx] = useState<Transaction | null>(null);
   const [installmentTx, setInstallmentTx] = useState<Transaction | null>(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
 
@@ -717,7 +719,23 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
                 }
               }}
               onConvertToInstallment={(tx) => setInstallmentTx(tx)}
+              onSplit={(tx) => setSplitTx(tx)}
             />
+
+            {splitTx && (
+              <SplitTransactionDialog
+                open={!!splitTx}
+                transaction={localTransactions.find(t => t.id === splitTx.id) ?? splitTx}
+                categories={categories.map((c) => c.name)}
+                onClose={() => setSplitTx(null)}
+                onSuccess={() => {
+                  toast.success('Transaksi berhasil dibagi');
+                  fetchTransactions().then(setLocalTransactions).catch(() => {});
+                  fetch('/api/summary').then(r => r.json()).then(setSummaries).catch(() => {});
+                  notifyDataChanged('transactions');
+                }}
+              />
+            )}
 
             {installmentTx && (
               <ConvertToInstallmentModal
