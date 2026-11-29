@@ -86,6 +86,12 @@ export default function EditTransactionDialog({
               type="text"
               value={transaction.title ?? ''}
               onChange={(e) => onChange('title', e.target.value)}
+              /* Tap title → select all, so typing replaces the whole title. */
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => {
+                const el = e.currentTarget;
+                if (el.selectionStart === el.selectionEnd) el.select();
+              }}
             />
           </div>
 
