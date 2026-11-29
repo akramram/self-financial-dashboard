@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatIdr } from '../lib/utils';
+import { useCategorySuggestion } from '../hooks/useCategorySuggestion';
 
 /**
  * EmailReviewModal — gates Jenius email transactions before they reach the
@@ -59,6 +60,17 @@ export default function EmailReviewModal() {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{ active: boolean; x: number; dx: number }>({ active: false, x: 0, dx: 0 });
 
+  // Same auto-category behavior as the normal add form: the merchant title drives
+  // a debounced /api/suggest-category lookup, auto-filled until the user picks a
+  // category by hand (categoryTouched), after which the suggestion stops winning.
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const { suggestedCategory } = useCategorySuggestion(form.title);
+
+  useEffect(() => {
+    if (categoryTouched || !suggestedCategory) return;
+    setForm((f) => (f.category === suggestedCategory ? f : { ...f, category: suggestedCategory }));
+  }, [suggestedCategory, categoryTouched]);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch('/api/pending-email', { headers: { accept: 'application/json' } });
@@ -94,6 +106,7 @@ export default function EmailReviewModal() {
 
   useEffect(() => {
     if (!current) return;
+    setCategoryTouched(false);
     setForm({
       title: current.merchant || 'Transaksi Kartu Kredit Jenius',
       category: current.suggested_category || 'Others',
@@ -348,6 +361,13 @@ export default function EmailReviewModal() {
               id="er-title"
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
+              /* Tap the title → whole text highlighted, so typing replaces the
+                 merchant string instead of appending to it. */
+              onFocus={(e) => e.currentTarget.select()}
+              onClick={(e) => {
+                const el = e.currentTarget;
+                if (el.selectionStart === el.selectionEnd) el.select();
+              }}
               placeholder="Nama merchant"
             />
           </div>
@@ -358,7 +378,10 @@ export default function EmailReviewModal() {
               <select
                 id="er-category"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                onChange={(e) => {
+                  setCategoryTouched(true);
+                  setForm({ ...form, category: e.target.value });
+                }}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 {categoryOptions.map((c) => (
