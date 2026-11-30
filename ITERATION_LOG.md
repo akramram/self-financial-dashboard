@@ -3254,6 +3254,15 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Antislop:** tanpa warna baru, target tap 44px, kontras AA light+dark (`mint-700`/`red-600` + pasangan `dark:`), tidak ada kontrol mati (tombol Bagi disabled sampai valid), copy spesifik bukan filler.
 - **Git workflow:** branch `feat/innovation-split-transaction` → PR → merge; deploy PM2 (stop → delete → rm dist → build → start) + curl.
 
+## 2026-11-30 (18:00) — Inovasi harian: error state eksplisit (Analytics, Weekly, Credit Card)
+
+### Hasil
+- **Gap nyata:** repo punya `LoadingState` dan `EmptyState`, tapi tidak punya padanan untuk **error**. Tiga permukaan menelan kegagalan fetch secara senyap — `SpendingAnalytics` (`.catch(() => setData(null))`), `WeeklyTracker` (`.catch(() => {})` di dua effect), `CreditCardTracker` (`Promise.all` 4 fetch + `.catch(() => {})`). Akibatnya API 500 / koneksi putus tampil **identik** dengan "belum ada pengeluaran di periode ini", tanpa tombol mencoba ulang.
+- **`ui/error-state.tsx` (baru):** `role="alert"`, ikon `AlertTriangle` `aria-hidden`, tombol retry 44px yang **hanya dirender jika `onRetry` diberikan** (tanpa kontrol mati), kontras AA (`red-600` light / `red-400` dark; `slate-700` / `white/70`). Melengkapi trio Loading/Empty/Error.
+- **Pemasangan:** `SpendingAnalytics` dapat guard `res.ok` + `loadError` + `reloadKey` dan cabang error dirender **sebelum** cabang empty; `WeeklyTracker` dapat `loadError` di effect initial *dan* effect ganti periode; `CreditCardTracker` retry memanggil ulang `loadData`. Copy Bahasa Indonesia, tanpa em dash, tanpa warna baru.
+- **Testing:** `error-state.test.tsx` (4 test: role=alert + ikon aria-hidden, tanpa onRetry tidak ada tombol, retry memanggil handler + 44px, label kustom) dan `error-state-regression.test.ts` (5 test source-scan yang mengunci ketiga permukaan agar tidak kembali memakai `.catch(() => {})`). Suite **918/918 hijau** (116 files), `npx tsc --noEmit` **0 error**, `npm run build` **Complete**.
+- **Git workflow:** branch `feat/innovation-error-states` → [PR #439](https://github.com/akramram/self-financial-dashboard/pull/439) merged; deploy PM2 clean rebuild.
+
 ## 2026-11-30 — Inovasi harian: hardening update transaksi & mobile bottom-sheet EditTransactionDialog
 
 ### Hasil
