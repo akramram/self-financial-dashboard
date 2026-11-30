@@ -49,6 +49,7 @@ import {
   ListFilter,
 } from 'lucide-react';
 import type { WeeklySpendingResult, WeeklyBucket, WeeklyTransactionItem } from '../lib/db';
+import ErrorState from './ui/error-state';
 import {
   calculateCumulativePacing,
   calculateSafeDailyAllowance,
@@ -95,6 +96,8 @@ export default function WeeklyTracker() {
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('latest');
   const [weeklyData, setWeeklyData] = useState<WeeklySpendingResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [activeTab, setActiveTab] = useState<'pacing' | 'safe_spend' | 'transactions'>('pacing');
 
   // Interactive Week Selection & Transaction Modal
@@ -124,6 +127,7 @@ export default function WeeklyTracker() {
 
   // Load initial summaries and weekly data
   useEffect(() => {
+    setLoadError(false);
     fetchSummaries()
       .then((s) => {
         setSummaries(s);
@@ -135,16 +139,20 @@ export default function WeeklyTracker() {
         if (data) setWeeklyData(data);
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        setLoadError(true);
+        setLoading(false);
+      });
+  }, [reloadKey]);
 
   // Fetch when period selection changes
   useEffect(() => {
     if (!activePeriodId) return;
     setLoading(true);
+    setLoadError(false);
     fetchWeeklySpending(activePeriodId)
       .then((data) => setWeeklyData(data))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
     setSelectedWeek(null);
     setInspectingWeekTxs(null);
@@ -352,6 +360,18 @@ export default function WeeklyTracker() {
         {[1, 2, 3, 4].map((i) => (
           <div key={i} className="h-32 rounded-xl bg-slate-200/60 dark:bg-white/[0.08] animate-pulse" />
         ))}
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="glass-card">
+        <ErrorState
+          message="Gagal memuat data pengeluaran mingguan."
+          hint="Periksa koneksi lalu coba lagi."
+          onRetry={() => setReloadKey((k) => k + 1)}
+        />
       </div>
     );
   }
