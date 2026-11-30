@@ -290,18 +290,19 @@ export default function TransactionTable({ transactions, showMonth = true, perio
 
   const handleSave = async () => {
     if (!editingId) return;
-    const { id, ...updates } = editForm as any;
-    if (updates.period_id) updates.period_id = Number(updates.period_id);
+    const { id, month: _ignoredMonth, ...updates } = editForm as any;
+    if (updates.period_id != null) updates.period_id = Number(updates.period_id);
     try {
       await updateTransactionApi(editingId, updates);
+      const nextMonth = updates.period_id != null ? periodIdToMonth.get(updates.period_id) : undefined;
       // Optimistic update
-      setLocalTx(prev => prev.map(t => t.id === editingId ? { ...t, ...updates } as Transaction : t));
+      setLocalTx(prev => prev.map(t => t.id === editingId ? { ...t, ...updates, ...(nextMonth ? { month: nextMonth } : {}) } as Transaction : t));
       setEditingId(null);
       setEditForm({});
       toast.success('Transaction updated');
       notifyDataChanged('transactions');
-    } catch {
-      toast.error('Failed to update transaction');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update transaction');
     }
   };
 
@@ -1198,7 +1199,9 @@ export default function TransactionTable({ transactions, showMonth = true, perio
           onChange={(field, value) => setEditForm((prev) => ({ ...prev, [field]: value }))}
           onSave={handleSave}
           onCancel={() => { setEditingId(null); setEditForm({}); }}
-          months={monthOptions.map((p) => p.month)}
+          showMonth={showMonth}
+          periods={monthOptions}
+          categories={categoryOptions}
         />
       )}
 

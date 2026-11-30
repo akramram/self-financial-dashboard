@@ -413,13 +413,86 @@ export function insertTransaction(tx: Omit<any, 'id'>) {
   return result.lastInsertRowid as number;
 }
 
+const TRANSACTION_UPDATABLE = new Set([
+  'period_id',
+  'date',
+  'title',
+  'category',
+  'amount',
+  'currency',
+  'type',
+  'payment_method',
+  'done',
+  'created_time',
+  'notes',
+]);
+const TRANSACTION_TYPES = new Set(['cash', 'credit_expense', 'credit_payment']);
+
+function sanitizeTxUpdates(tx: Partial<any>): Record<string, any> {
+  const copy: Record<string, any> = {};
+  for (const k of Object.keys(tx)) {
+    if (!TRANSACTION_UPDATABLE.has(k)) continue;
+    const val = (tx as Record<string, any>)[k];
+    if (val === undefined) continue;
+    copy[k] = val;
+  }
+  if ('done' in copy) {
+    if (typeof copy.done === 'boolean') copy.done = copy.done ? 1 : 0;
+    else copy.done = Number(copy.done) ? 1 : 0;
+  }
+  if (copy.notes === null) copy.notes = '';
+  if ('currency' in copy && !copy.currency) copy.currency = 'IDR';
+
+  if ('amount' in copy) {
+    copy.amount = Number(copy.amount);
+    if (!Number.isFinite(copy.amount) || copy.amount <= 0) {
+      throw new Error('Amount must be a positive number');
+    }
+  }
+  if ('title' in copy) {
+    if (typeof copy.title !== 'string' || !copy.title.trim()) {
+      throw new Error('Title cannot be empty');
+    }
+    copy.title = copy.title.trim();
+  }
+  if ('category' in copy) {
+    if (typeof copy.category !== 'string' || !copy.category.trim()) {
+      throw new Error('Category cannot be empty');
+    }
+    copy.category = copy.category.trim();
+  }
+  if ('type' in copy && !TRANSACTION_TYPES.has(copy.type)) {
+    throw new Error('Invalid transaction type');
+  }
+  if ('period_id' in copy) {
+    copy.period_id = Number(copy.period_id);
+    if (!Number.isInteger(copy.period_id) || copy.period_id <= 0) {
+      throw new Error('period_id must be a positive integer');
+    }
+  }
+  for (const [k, v] of Object.entries(copy)) {
+    if (v !== null && typeof v === 'object') {
+      throw new Error(`Invalid value for ${k}`);
+    }
+  }
+  return copy;
+}
+
 export function updateTransaction(id: number, tx: Partial<any>) {
-  const normalized = normalizeTx(tx);
-  const fields = Object.keys(normalized).filter((k) => k !== 'id');
+  // Whitelist updatable columns & only touch keys explicitly provided so partial
+  // updates (e.g. toggling `done`) never wipe `notes` or crash on joined fields.
+  const clean = sanitizeTxUpdates(tx);
+  const fields = Object.keys(clean);
   if (fields.length === 0) return;
   const setClause = fields.map((f) => `${f} = @${f}`).join(', ');
   const stmt = db.prepare(`UPDATE transactions SET ${setClause} WHERE id = @id`);
-  stmt.run({ ...normalized, id });
+  try {
+    stmt.run({ ...clean, id });
+  } catch (e: any) {
+    const m = /NOT NULL constraint failed: transactions\.(\w+)/.exec(e.message || '');
+    if (m) throw new Error(`${m[1]} cannot be empty`);
+    throw e;
+  }
 }
 
 export function deleteTransaction(id: number) {
@@ -434,13 +507,13 @@ export function deleteTransactionsBulk(ids: number[]) {
 
 export function updateTransactionsBulk(ids: number[], updates: Partial<any>) {
   if (ids.length === 0) return { changes: 0 };
-  const normalized = normalizeTx(updates);
-  const fields = Object.keys(normalized).filter((k) => k !== 'id');
+  const clean = sanitizeTxUpdates(updates);
+  const fields = Object.keys(clean);
   if (fields.length === 0) return { changes: 0 };
   const setParts = fields.map((f) => `${f} = ?`);
   const setClause = setParts.join(', ');
   const idPlaceholders = ids.map(() => '?').join(',');
-  const values = fields.map((f) => normalized[f]);
+  const values = fields.map((f) => clean[f]);
   const stmt = db.prepare(`UPDATE transactions SET ${setClause} WHERE id IN (${idPlaceholders})`);
   const result = stmt.run(...values, ...ids);
   return { changes: result.changes };

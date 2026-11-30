@@ -81,10 +81,15 @@ export const PUT: APIRoute = async ({ request }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-  const result = updateTransactionsBulk(ids, updates);
-  return new Response(JSON.stringify({ success: true, updated: result.changes }), {
-    headers: { 'Content-Type': 'application/json' },
-  });
+  try {
+    if (typeof updates.category === 'string' && updates.category.trim()) ensureCategory(updates.category.trim());
+    const result = updateTransactionsBulk(ids, updates);
+    return new Response(JSON.stringify({ success: true, updated: result.changes }), {
+      headers: { 'Content-Type': 'application/json' },
+    });
+  } catch (err: any) {
+    return jsonError(err?.message || 'Failed to update transactions', 400);
+  }
 };
 
 export const DELETE: APIRoute = async ({ request }) => {
