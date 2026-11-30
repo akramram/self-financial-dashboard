@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import LoadingState from './ui/loading-state';
+import ErrorState from './ui/error-state';
 import type { MonthlySummary, Category, Transaction } from '../lib/data';
 import { formatIdr, getMonthSortKey } from '../lib/utils';
 import { fetchTransactions } from '../lib/api';
@@ -147,6 +148,8 @@ export default function SpendingAnalytics({ summaries, categories }: Props) {
   const [selectedMonth, setSelectedMonth] = useState<string>(months[0] || '');
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Category drill-down dialog
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -164,12 +167,21 @@ export default function SpendingAnalytics({ summaries, categories }: Props) {
   useEffect(() => {
     if (!selectedMonth) return;
     setLoading(true);
+    setLoadError(false);
     fetch(`/api/analytics?month=${encodeURIComponent(selectedMonth)}`)
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`analytics ${res.status}`);
+        return res.json();
+      })
       .then((json) => setData(json))
-      .catch(() => setData(null))
+      .catch(() => {
+        // Error != empty. Keep data null and flag the failure so the render
+        // below shows "gagal memuat" instead of "belum ada pengeluaran".
+        setData(null);
+        setLoadError(true);
+      })
       .finally(() => setLoading(false));
-  }, [selectedMonth]);
+  }, [selectedMonth, reloadKey]);
 
   // ─── ALL hooks must be before any early return ──────────────────
 
@@ -312,6 +324,19 @@ export default function SpendingAnalytics({ summaries, categories }: Props) {
     return (
       <div className="flex items-center justify-center h-64">
         <LoadingState label="Loading analytics..." className="py-4" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <ErrorState
+          message="Gagal memuat analitik periode ini."
+          hint="Periksa koneksi lalu coba lagi. Data yang tampil sebelumnya mungkin belum terbaru."
+          onRetry={() => setReloadKey((k) => k + 1)}
+          className="py-4"
+        />
       </div>
     );
   }

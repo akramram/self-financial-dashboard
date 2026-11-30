@@ -39,6 +39,7 @@ import { CreditCard, ArrowDownLeft, ArrowUpRight, TrendingUp, AlertTriangle, Che
 import { useSortState } from '../hooks/useSortState';
 import SortableHeader from './SortableHeader';
 import DebtPayoffHub from './DebtPayoffHub';
+import ErrorState from './ui/error-state';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend, Filler);
 
@@ -49,6 +50,7 @@ export default function CreditCardTracker() {
   const [recurring, setRecurring] = useState<RecurringTransaction[]>([]);
   const [convertingTx, setConvertingTx] = useState<Transaction | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('latest');
   const [activeTab, setActiveTab] = useState<'tracker' | 'debt_hub'>('tracker');
 
@@ -57,6 +59,7 @@ export default function CreditCardTracker() {
 
   const loadData = useCallback(() => {
     setLoading(true);
+    setLoadError(false);
     Promise.all([
       fetchSummaries(),
       fetchTransactions(),
@@ -69,7 +72,7 @@ export default function CreditCardTracker() {
         setCategories(c);
         setRecurring(r || []);
       })
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -316,6 +319,18 @@ export default function CreditCardTracker() {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="glass-card">
+        <ErrorState
+          message="Gagal memuat data kartu kredit."
+          hint="Periksa koneksi lalu coba lagi."
+          onRetry={loadData}
+        />
       </div>
     );
   }
