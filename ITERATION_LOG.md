@@ -3253,3 +3253,15 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Testing:** `split-transaction.test.tsx` (7 test: matematika `splitEvenly`/`splitRemainder`/`validateSplit`, prefill, blokir simpan saat belum balance, Bagi rata, urutan POST→PUT payload, error 500). Suite **895 test / 111 files** hijau, `npm run build` Complete.
 - **Antislop:** tanpa warna baru, target tap 44px, kontras AA light+dark (`mint-700`/`red-600` + pasangan `dark:`), tidak ada kontrol mati (tombol Bagi disabled sampai valid), copy spesifik bukan filler.
 - **Git workflow:** branch `feat/innovation-split-transaction` → PR → merge; deploy PM2 (stop → delete → rm dist → build → start) + curl.
+
+## 2026-11-30 — Inovasi harian: hardening update transaksi & mobile bottom-sheet EditTransactionDialog
+
+### Hasil
+- **Backend hardening (`src/lib/db.ts`, `PUT /api/transactions/[id]`, `PUT /api/transactions`):** `updateTransaction` & `updateTransactionsBulk` kini memakai `sanitizeTxUpdates` (whitelist kolom `transactions`, tolak `amount <= 0` / NaN, `title`/`category` kosong, `type` tidak sah, `period_id` non-integer, dan nilai objek). Sekaligus memperbaiki bug di mana partial update (seperti toggle Paid/Unpaid `{ done }`) diam-diam menimpa `notes` menjadi `''` dan field asing seperti `month` menyebabkan error SQLite 500. Route PUT kini memvalidasi ID, mengecek 404, dan membungkus error ke 400 JSON.
+- **Perbaikan bug & UX mobile `EditTransactionDialog` (`src/components/EditTransactionDialog.tsx`, `TransactionTable.tsx`, `Dashboard.tsx`):**
+  - Input nominal memakai buffer teks + `parseQuickAmount` (`50k`, `1.5jt`, `1.500.000`) dengan preview `Rp...` langsung tanpa langsung snap ke `0` saat dikosongkan.
+  - `TransactionTable` dan `Dashboard` kini sama-sama meneruskan `showMonth`, `periods` ber-ID asli, dan daftar `categories` lengkap (menghapus fallback indeks array `0,1,2...` yang berisiko merusak `period_id`).
+  - Input tanggal ISO mentah diganti `DateTimePicker` lokal + chip 1-tap `Snap period to ...` bila tanggal pindah siklus gaji, ditambah chip non-destruktif saran kategori dari riwayat.
+  - Tampilan diubah menjadi bottom sheet responsif di mobile (`max-h-[90dvh]`, `overscroll-contain`, sticky safe-area footer, tap target ≥44px, `text-base` anti-zoom iOS), mendukung submit Enter, validasi inline, dan guard `saving`.
+- **Testing & Build:** `transaction-update.test.ts` (4 test in-memory SQLite), `edit-transaction-dialog.test.tsx` (5 test UI/mobile), dan 4 test `PUT /api/transactions/:id` di `api.test.ts`. Suite **910/910 tests pass** (114 files), `npx tsc --noEmit` **0 error**, `npm run build` **Complete**.
+- **Git workflow:** branch `feat/innovation-edit-transaction-hardening` → [PR #438](https://github.com/akramram/self-financial-dashboard/pull/438) merged; deploy PM2 `financial-dashboard` + `curl localhost:4321/login` → `200`.
