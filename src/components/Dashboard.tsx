@@ -260,15 +260,16 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
     const original = localTransactions.find(t => t.id === editForm.id);
     if (!original) return;
     const updates = { ...original, ...(editForm as Transaction) };
+    const { month: _ignoredMonth, ...payload } = updates as any;
     try {
-      await updateTransactionApi(editForm.id, updates);
+      await updateTransactionApi(editForm.id, payload);
       setLocalTransactions(prev => prev.map(t => t.id === editForm.id ? updates : t));
       setEditingId(null);
       setEditForm({});
       toast.success('Transaction updated');
       notifyDataChanged('transactions');
-    } catch {
-      toast.error('Failed to update transaction');
+    } catch (err: any) {
+      toast.error(err?.message || 'Failed to update transaction');
     }
   };
   const handleChange = (field: keyof Transaction, value: string | number | boolean) => setEditForm(prev => ({ ...prev, [field]: value }));
@@ -673,7 +674,16 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
               )}
             </div>
 
-            <EditTransactionDialog open={editingId !== null} transaction={editForm} onChange={handleChange} onSave={saveEdit} onCancel={cancelEdit} periods={summaries.map(s => ({ period_id: s.period_id, month: s.month }))} categories={categories.map(c => c.name)} />
+            <EditTransactionDialog
+              open={editingId !== null}
+              transaction={editForm}
+              onChange={handleChange}
+              onSave={saveEdit}
+              onCancel={cancelEdit}
+              showMonth={true}
+              periods={summaries.map(s => ({ period_id: s.period_id, month: s.month }))}
+              categories={categories.map(c => c.name)}
+            />
 
             {/* Transaction detail sheet, row tap target */}
             <TransactionDetailSheet

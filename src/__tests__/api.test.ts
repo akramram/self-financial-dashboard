@@ -336,6 +336,72 @@ describe('API — GET /api/transactions/:id', () => {
   });
 });
 
+// ─── PUT /api/transactions/:id ──────────────────────────────────────────────
+
+describe('API — PUT /api/transactions/:id', () => {
+  let PUT: any;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    const mod = await import('../pages/api/transactions/[id]');
+    PUT = mod.PUT;
+  });
+
+  it('returns 400 for non-integer id', async () => {
+    const res = await PUT({
+      params: { id: 'abc' },
+      request: makeRequest('/api/transactions/abc', {
+        method: 'PUT',
+        body: JSON.stringify({ title: 'Test' }),
+      }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 404 when transaction does not exist', async () => {
+    mockGetTransactionById.mockReturnValue(undefined);
+    const res = await PUT({
+      params: { id: '999' },
+      request: makeRequest('/api/transactions/999', {
+        method: 'PUT',
+        body: JSON.stringify({ title: 'Test' }),
+      }),
+    });
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 400 when updateTransaction throws validation error', async () => {
+    mockGetTransactionById.mockReturnValue({ id: 1, title: 'Old' });
+    mockUpdateTransaction.mockImplementationOnce(() => {
+      throw new Error('Amount must be a positive number');
+    });
+    const res = await PUT({
+      params: { id: '1' },
+      request: makeRequest('/api/transactions/1', {
+        method: 'PUT',
+        body: JSON.stringify({ amount: -5 }),
+      }),
+    });
+    expect(res.status).toBe(400);
+    const body = await parseJson(res);
+    expect(body.error).toBe('Amount must be a positive number');
+  });
+
+  it('updates transaction and returns 200', async () => {
+    mockGetTransactionById.mockReturnValue({ id: 1, title: 'Old' });
+    const res = await PUT({
+      params: { id: '1' },
+      request: makeRequest('/api/transactions/1', {
+        method: 'PUT',
+        body: JSON.stringify({ title: 'Updated', category: 'Food', amount: 50000 }),
+      }),
+    });
+    expect(res.status).toBe(200);
+    expect(mockEnsureCategory).toHaveBeenCalledWith('Food');
+    expect(mockUpdateTransaction).toHaveBeenCalledWith(1, { title: 'Updated', category: 'Food', amount: 50000 });
+  });
+});
+
 // ─── Categories API ──────────────────────────────────────────────────────────
 
 describe('API — GET /api/categories', () => {
