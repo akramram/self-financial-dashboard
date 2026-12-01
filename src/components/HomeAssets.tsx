@@ -297,7 +297,7 @@ export default function HomeAssets({ initialAssets }: Props) {
 
         <div className="glass-card p-4 sm:p-5">
           <p className="text-xs uppercase tracking-wider text-slate-500 dark:text-white/50">Total Nilai Beli</p>
-          <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 truncate">
+          <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 break-words">
             {formatIdr(totals.totalPurchaseValue)}
           </p>
           <p className="text-xs text-slate-500 dark:text-white/50 mt-1">Aset aktif (qty × harga beli)</p>
@@ -305,7 +305,7 @@ export default function HomeAssets({ initialAssets }: Props) {
 
         <div className="glass-card p-4 sm:p-5">
           <p className="text-xs uppercase tracking-wider text-slate-500 dark:text-white/50">Total Nilai Sekarang</p>
-          <p className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 truncate">
+          <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-1 break-words">
             {formatIdr(totals.totalCurrentValue)}
           </p>
           <p className="text-xs mt-1">
