@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import HomeAssets from '../components/HomeAssets';
+import { getAssets } from '../lib/db';
+
+const assets = getAssets();
+---
+
+<Layout title="Aset Rumah">
+  <div class="mb-6">
+    <h1 class="text-2xl font-bold">Aset Rumah</h1>
+    <p class="text-slate-600 dark:text-white/60 text-sm">Inventaris barang fisik rumah, umur pakai, dan nilai taksiran terkini</p>
+  </div>
+
+  <HomeAssets initialAssets={assets} client:load />
+</Layout>

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, Settings,
   TrendingUp, Calendar, Shield, Wallet, CreditCard,
-  Trophy, Zap, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank,
+  Trophy, Zap, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank, Package,
   Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Grid3x3, ShieldCheck, Sparkles, CircleDollarSign,
   Plus, LogOut, Flame, Moon, ArrowUpRight, ArrowDownRight,
 } from 'lucide-react';
@@ -61,6 +61,7 @@ const ALL_ITEMS: CommandItem[] = [
   { id: 'portfolio', label: 'Portfolio', description: 'Investment portfolio allocation', icon: Briefcase, group: 'pages', href: '/portfolio' },
   { id: 'sinking-funds', label: 'Sinking Funds', description: 'Dedicated cash reserves & savings targets', icon: Target, group: 'pages', href: '/sinking-funds' },
   { id: 'networth', label: 'Net Worth', description: 'Track net worth over time', icon: PiggyBank, group: 'pages', href: '/networth' },
+  { id: 'assets', label: 'Aset Rumah', description: 'Inventaris barang fisik & nilai aset rumah tangga', icon: Package, group: 'pages', href: '/assets' },
   // Pages — REPORTS
   { id: 'weekly', label: 'Weekly', description: 'Weekly spending report', icon: Calendar, group: 'pages', href: '/weekly' },
   { id: 'report', label: 'Monthly Report', description: 'Printable monthly financial report', icon: FileText, group: 'pages', href: '/report' },
