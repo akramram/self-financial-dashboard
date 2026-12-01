@@ -110,11 +110,32 @@ export function initSchema() {
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS home_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      purchase_date TEXT,
+      purchase_price REAL,
+      current_value REAL,
+      condition TEXT NOT NULL DEFAULT 'baik' CHECK(condition IN ('baru', 'baik', 'cukup', 'rusak')),
+      location TEXT,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      brand TEXT,
+      notes TEXT,
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active', 'sold', 'disposed')),
+      sold_date TEXT,
+      sold_price REAL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_tx_period ON transactions(period_id);
     CREATE INDEX IF NOT EXISTS idx_tx_type ON transactions(type);
     CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date);
     CREATE INDEX IF NOT EXISTS idx_goals_completed ON goals(completed);
     CREATE INDEX IF NOT EXISTS idx_investments_type ON investments(type);
+    CREATE INDEX IF NOT EXISTS idx_home_assets_status ON home_assets(status);
+    CREATE INDEX IF NOT EXISTS idx_home_assets_category ON home_assets(category);
   `);
 
   // Migrations for columns added after initial schema
@@ -4635,4 +4656,202 @@ export function rejectPendingEmailTx(id: number, reason = '') {
     reason ? `\n[rejected: ${reason}]` : '',
     id
   );
+}
+
+// ─── Home Assets Inventory ──────────────────────────────────────────────────
+
+const HOME_ASSET_CONDITIONS = new Set(['baru', 'baik', 'cukup', 'rusak']);
+const HOME_ASSET_STATUSES = new Set(['active', 'sold', 'disposed']);
+const HOME_ASSET_UPDATABLE = new Set([
+  'name',
+  'category',
+  'purchase_date',
+  'purchase_price',
+  'current_value',
+  'condition',
+  'location',
+  'quantity',
+  'brand',
+  'notes',
+  'status',
+  'sold_date',
+  'sold_price',
+]);
+
+function normalizeAssetNullableText(val: unknown, field: string): string | null {
+  if (val === undefined || val === null || typeof val === 'boolean') return null;
+  if (typeof val === 'object') throw new Error(`${field} must be text`);
+  const s = String(val).trim();
+  return s.length > 0 ? s : null;
+}
+
+function normalizeAssetNullableDate(val: unknown, field: string): string | null {
+  const s = normalizeAssetNullableText(val, field);
+  if (s === null) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    throw new Error(`${field} must use YYYY-MM-DD format`);
+  }
+  return s;
+}
+
+function normalizeAssetNullablePrice(val: unknown, field: string): number | null {
+  if (val === undefined || val === null || val === '' || typeof val === 'boolean') return null;
+  if (typeof val === 'object') throw new Error(`${field} must be a number`);
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new Error(`${field} must be a non-negative number`);
+  }
+  return num;
+}
+
+function sanitizeAssetFields(raw: Record<string, unknown>, isCreate: boolean): Record<string, string | number | null> {
+  const out: Record<string, string | number | null> = {};
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'name')) {
+    const nameVal = raw.name;
+    if (typeof nameVal !== 'string' || !nameVal.trim()) {
+      throw new Error('name is required');
+    }
+    out.name = nameVal.trim();
+  }
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'category')) {
+    const catVal = raw.category;
+    if (catVal === undefined || catVal === null) {
+      if (isCreate) out.category = 'Lainnya';
+      else throw new Error('category cannot be empty');
+    } else if (typeof catVal !== 'string' || !catVal.trim()) {
+      throw new Error('category cannot be empty');
+    } else {
+      out.category = catVal.trim();
+    }
+  }
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'quantity')) {
+    const qVal = raw.quantity;
+    if (qVal === undefined || qVal === null || qVal === '' || typeof qVal === 'boolean') {
+      if (isCreate) out.quantity = 1;
+      else throw new Error('quantity must be an integer >= 1');
+    } else {
+      const q = Number(qVal);
+      if (!Number.isInteger(q) || q < 1) {
+        throw new Error('quantity must be an integer >= 1');
+      }
+      out.quantity = q;
+    }
+  }
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'condition')) {
+    const cVal = raw.condition;
+    if (cVal === undefined || cVal === null || cVal === '' || typeof cVal === 'boolean') {
+      if (isCreate) out.condition = 'baik';
+      else throw new Error('Invalid condition');
+    } else if (typeof cVal !== 'string' || !HOME_ASSET_CONDITIONS.has(cVal)) {
+      throw new Error('Invalid condition');
+    } else {
+      out.condition = cVal;
+    }
+  }
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'status')) {
+    const sVal = raw.status;
+    if (sVal === undefined || sVal === null || sVal === '' || typeof sVal === 'boolean') {
+      if (isCreate) out.status = 'active';
+      else throw new Error('Invalid status');
+    } else if (typeof sVal !== 'string' || !HOME_ASSET_STATUSES.has(sVal)) {
+      throw new Error('Invalid status');
+    } else {
+      out.status = sVal;
+    }
+  }
+
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'purchase_date')) {
+    out.purchase_date = normalizeAssetNullableDate(raw.purchase_date, 'purchase_date');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'sold_date')) {
+    out.sold_date = normalizeAssetNullableDate(raw.sold_date, 'sold_date');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'purchase_price')) {
+    out.purchase_price = normalizeAssetNullablePrice(raw.purchase_price, 'purchase_price');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'current_value')) {
+    out.current_value = normalizeAssetNullablePrice(raw.current_value, 'current_value');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'sold_price')) {
+    out.sold_price = normalizeAssetNullablePrice(raw.sold_price, 'sold_price');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'location')) {
+    out.location = normalizeAssetNullableText(raw.location, 'location');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'brand')) {
+    out.brand = normalizeAssetNullableText(raw.brand, 'brand');
+  }
+  if (isCreate || Object.prototype.hasOwnProperty.call(raw, 'notes')) {
+    out.notes = normalizeAssetNullableText(raw.notes, 'notes');
+  }
+
+  // Never let undefined/boolean/object slip through to better-sqlite3 bind
+  for (const key of Object.keys(out)) {
+    if (!HOME_ASSET_UPDATABLE.has(key) || out[key] === undefined) {
+      delete out[key];
+    }
+  }
+  return out;
+}
+
+export function getAssets(filters?: { category?: string; status?: string; q?: string }) {
+  let sql = 'SELECT * FROM home_assets WHERE 1=1';
+  const params: any[] = [];
+  if (filters?.category && filters.category !== 'all') {
+    sql += ' AND category = ?';
+    params.push(filters.category);
+  }
+  if (filters?.status && filters.status !== 'all') {
+    sql += ' AND status = ?';
+    params.push(filters.status);
+  }
+  if (filters?.q && filters.q.trim()) {
+    const like = `%${filters.q.trim()}%`;
+    sql += ' AND (name LIKE ? OR COALESCE(brand, \'\') LIKE ? OR COALESCE(notes, \'\') LIKE ? OR COALESCE(location, \'\') LIKE ? OR category LIKE ?)';
+    params.push(like, like, like, like, like);
+  }
+  sql += ` ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'sold' THEN 1 ELSE 2 END, COALESCE(updated_at, created_at) DESC, id DESC`;
+  return db.prepare(sql).all(...params) as any[];
+}
+
+export function getAssetById(id: number) {
+  return db.prepare('SELECT * FROM home_assets WHERE id = ?').get(id) as any;
+}
+
+export function createAsset(asset: Record<string, any>) {
+  const clean = sanitizeAssetFields(asset || {}, true);
+  const stmt = db.prepare(`
+    INSERT INTO home_assets (
+      name, category, purchase_date, purchase_price, current_value,
+      condition, location, quantity, brand, notes, status, sold_date, sold_price
+    )
+    VALUES (
+      @name, @category, @purchase_date, @purchase_price, @current_value,
+      @condition, @location, @quantity, @brand, @notes, @status, @sold_date, @sold_price
+    )
+  `);
+  const result = stmt.run(clean);
+  return getAssetById(Number(result.lastInsertRowid));
+}
+
+export function updateAsset(id: number, patch: Record<string, any>) {
+  const existing = getAssetById(id);
+  if (!existing) return null;
+  const clean = sanitizeAssetFields(patch || {}, false);
+  const fields = Object.keys(clean);
+  if (fields.length === 0) return existing;
+  const setClause = fields.map((f) => `${f} = @${f}`).join(', ');
+  const stmt = db.prepare(`UPDATE home_assets SET ${setClause}, updated_at = CURRENT_TIMESTAMP WHERE id = @id`);
+  stmt.run({ ...clean, id });
+  return getAssetById(id);
+}
+
+export function deleteAsset(id: number): boolean {
+  const res = db.prepare('DELETE FROM home_assets WHERE id = ?').run(id);
+  return res.changes > 0;
 }

@@ -458,6 +458,48 @@ export async function fetchPortfolioSummary(): Promise<PortfolioSummary> {
   return res.json();
 }
 
+// ─── Home Assets API ──────────────────────────────────────────────────────────
+
+import type { HomeAsset } from './home-assets';
+
+export async function fetchAssets(): Promise<HomeAsset[]> {
+  const res = await fetch('/api/assets');
+  await assertOk(res, 'Muat aset rumah');
+  return res.json();
+}
+
+export async function createAssetApi(payload: Record<string, unknown>): Promise<HomeAsset> {
+  const res = await fetch('/api/assets', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Gagal menambah aset' }));
+    throw new Error(err.error || 'Gagal menambah aset');
+  }
+  return res.json();
+}
+
+export async function updateAssetApi(id: number, payload: Record<string, unknown>): Promise<HomeAsset> {
+  const res = await fetch(`/api/assets/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Gagal memperbarui aset' }));
+    throw new Error(err.error || 'Gagal memperbarui aset');
+  }
+  const data = await res.json();
+  return data.asset ?? data;
+}
+
+export async function deleteAssetApi(id: number): Promise<void> {
+  const res = await fetch(`/api/assets/${id}`, { method: 'DELETE' });
+  await assertOk(res, 'Hapus aset rumah');
+}
+
 export async function fetchAchievements(): Promise<any> {
   const res = await fetch('/api/achievements');
   if (!res.ok) {

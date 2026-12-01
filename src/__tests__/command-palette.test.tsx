@@ -22,7 +22,7 @@ vi.mock('lucide-react', () => {
   const icons = [
     'LayoutDashboard', 'ArrowRightLeft', 'PieChart', 'Target', 'Settings',
     'TrendingUp', 'Calendar', 'Shield', 'Wallet', 'CreditCard',
-    'Trophy', 'Zap', 'Heart', 'BarChart3', 'FlaskConical', 'Briefcase', 'PiggyBank',
+    'Trophy', 'Zap', 'Heart', 'BarChart3', 'FlaskConical', 'Briefcase', 'PiggyBank', 'Package',
     'Repeat', 'Search', 'FileText', 'GitCompare', 'Activity', 'Layers', 'CalendarDays', 'Grid3x3', 'ShieldCheck', 'Sparkles', 'CircleDollarSign',
     'Plus', 'LogOut', 'Flame', 'Moon', 'ArrowUpRight', 'ArrowDownRight',
   ];

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, Settings,
   TrendingUp, Calendar, Shield, Wallet, CreditCard, Menu, X, Bell,
-  Trophy, Flame, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank,
+  Trophy, Flame, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank, Package,
   Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Zap, Grid3x3, Waves, ShieldCheck, Sparkles, CircleDollarSign,
 } from 'lucide-react';
 import { openAlertsDrawer } from '../lib/alertsStore';
@@ -47,6 +47,7 @@ const PLANNING = [
   { path: '/portfolio', label: 'Portfolio', icon: Briefcase },
   { path: '/sinking-funds', label: 'Sinking Funds', icon: Target },
   { path: '/networth', label: 'Net Worth', icon: PiggyBank },
+  { path: '/assets', label: 'Aset Rumah', icon: Package },
 ];
 
 const REPORTS = [
