@@ -207,6 +207,16 @@ export async function deleteCategoryApi(id: number): Promise<void> {
   await assertOk(res, 'Hapus kategori');
 }
 
+export async function mergeCategoriesApi(sourceId: number, targetId: number): Promise<{ transactionsMoved: number; recurringMoved: number }> {
+  const res = await fetch('/api/categories/merge', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sourceId, targetId }),
+  });
+  await assertOk(res, 'Gabung kategori');
+  return res.json();
+}
+
 export async function deleteTransactionsBulkApi(ids: number[]): Promise<void> {
   const res = await fetch('/api/transactions', {
     method: 'DELETE',
