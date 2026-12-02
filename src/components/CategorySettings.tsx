@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import LoadingState from './ui/loading-state';
 import type { Category } from '../lib/data';
-import { fetchCategories, createCategory, updateCategoryApi, deleteCategoryApi } from '../lib/api';
+import { fetchCategories, createCategory, updateCategoryApi, deleteCategoryApi, mergeCategoriesApi } from '../lib/api';
 import { formatIdr } from '../lib/utils';
 import { useConfirm } from './ConfirmDialog';
+import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -15,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tags, Plus, X, AlertCircle } from 'lucide-react';
+import { Tags, Plus, X, AlertCircle, GitMerge } from 'lucide-react';
 
 const PRESET_COLORS = [
   '#ef4444', '#f97316', '#f59e0b', '#84cc16', '#22c55e',
@@ -39,6 +40,9 @@ export default function CategorySettings() {
     color: '#10b981',
     monthly_limit: '',
   });
+  const [mergeSource, setMergeSource] = useState<Category | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState('');
+  const [merging, setMerging] = useState(false);
 
   useEffect(() => {
     loadCategories();
@@ -115,6 +119,43 @@ export default function CategorySettings() {
       await loadCategories();
     } catch (e: any) {
       setError(e.message || 'Failed to create category');
+    }
+  };
+
+  const startMerge = (cat: Category) => {
+    setMergeSource(cat);
+    setMergeTargetId('');
+    setIsAdding(false);
+  };
+
+  const cancelMerge = () => {
+    setMergeSource(null);
+    setMergeTargetId('');
+  };
+
+  const handleMerge = async () => {
+    const targetId = Number(mergeTargetId);
+    if (!mergeSource || !Number.isInteger(targetId) || targetId === mergeSource.id) return;
+    const target = categories.find((c) => c.id === targetId);
+    if (!target) return;
+    const confirmed = await confirmAction({
+      title: 'Merge Category',
+      description: `Move every transaction from "${mergeSource.name}" into "${target.name}", then delete "${mergeSource.name}"? This cannot be undone.`,
+      confirmLabel: 'Merge',
+      variant: 'destructive',
+    });
+    if (!confirmed) return;
+    setMerging(true);
+    try {
+      const result = await mergeCategoriesApi(mergeSource.id, targetId);
+      toast.success(`${result.transactionsMoved} transaksi dipindah ke ${target.name}`);
+      cancelMerge();
+      setError('');
+      await loadCategories();
+    } catch (e: any) {
+      setError(e.message || 'Failed to merge category');
+    } finally {
+      setMerging(false);
     }
   };
 
@@ -220,6 +261,54 @@ export default function CategorySettings() {
         </div>
       )}
 
+      {mergeSource && (
+        <div className="p-4 sm:p-5 rounded-xl border border-border/80 dark:border-white/[0.08] bg-surface space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-mint-500/10 text-mint-700 dark:text-mint-400 flex items-center justify-center shrink-0">
+              <GitMerge className="w-4 h-4" aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                Merge &ldquo;{mergeSource.name}&rdquo; into another category
+              </p>
+              <p className="text-xs text-muted-foreground">
+                All transactions and recurring templates move to the target. The target keeps its color and limit.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="merge-target" className="text-xs">Target category</Label>
+            <select
+              id="merge-target"
+              value={mergeTargetId}
+              onChange={(e) => setMergeTargetId(e.target.value)}
+              className="h-10 w-full sm:w-72 rounded-lg border border-border bg-background px-3 text-sm text-slate-900 dark:text-white"
+            >
+              <option value="">Select target...</option>
+              {categories
+                .filter((c) => c.id !== mergeSource.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button size="sm" variant="outline" className="h-9 min-h-9 text-xs px-3" onClick={cancelMerge}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              className="h-9 min-h-9 text-xs font-semibold px-3"
+              disabled={!mergeTargetId || merging}
+              onClick={handleMerge}
+            >
+              {merging ? 'Merging...' : 'Merge Category'}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* Desktop Table View */}
       <div className="hidden md:block rounded-xl border border-border/80 dark:border-white/[0.06] overflow-hidden">
         <Table>
@@ -320,6 +409,14 @@ export default function CategorySettings() {
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="h-7 px-2.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-muted"
+                          onClick={() => startMerge(cat)}
+                        >
+                          Merge
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
                           className="h-7 px-2.5 text-xs text-red-600 dark:text-red-400 hover:text-red-700 hover:bg-red-500/10"
                           onClick={() => handleDelete(cat.id)}
                         >
@@ -402,13 +499,19 @@ export default function CategorySettings() {
                 <div className="flex gap-1.5 shrink-0">
                   <button
                     onClick={() => startEdit(cat)}
-                    className="h-8 px-3 rounded-lg text-xs font-semibold text-mint-700 dark:text-mint-400 hover:bg-mint-500/10 transition-colors"
+                    className="h-11 px-3 rounded-lg text-xs font-semibold text-mint-700 dark:text-mint-400 hover:bg-mint-500/10 transition-colors"
                   >
                     Edit
                   </button>
                   <button
+                    onClick={() => startMerge(cat)}
+                    className="h-11 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-muted transition-colors"
+                  >
+                    Merge
+                  </button>
+                  <button
                     onClick={() => handleDelete(cat.id)}
-                    className="h-8 px-3 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors"
+                    className="h-11 px-3 rounded-lg text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 transition-colors"
                   >
                     Delete
                   </button>

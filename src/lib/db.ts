@@ -848,6 +848,32 @@ export function deleteCategory(id: number) {
   db.prepare('DELETE FROM categories WHERE id = ?').run(id);
 }
 
+/**
+ * Merge one category into another: rewrites the category name on every
+ * transaction and recurring template (case-insensitive match, because
+ * historical rows carry case variants), then deletes the source row.
+ * The target keeps its own color and monthly_limit.
+ * ponytail: home_assets.category is a separate domain (asset kinds, not spend
+ * categories) and intentionally untouched; add when users merge asset kinds.
+ */
+export function mergeCategories(sourceId: number, targetId: number) {
+  const source = getCategoryById(sourceId);
+  const target = getCategoryById(targetId);
+  if (!source || !target) throw new Error('Category not found');
+  if (sourceId === targetId) throw new Error('Cannot merge a category into itself');
+  const run = db.transaction(() => {
+    const tx = db
+      .prepare('UPDATE transactions SET category = ? WHERE category = ? COLLATE NOCASE')
+      .run(target.name, source.name);
+    const rec = db
+      .prepare('UPDATE recurring_transactions SET category = ? WHERE category = ? COLLATE NOCASE')
+      .run(target.name, source.name);
+    db.prepare('DELETE FROM categories WHERE id = ?').run(sourceId);
+    return { transactionsMoved: tx.changes, recurringMoved: rec.changes };
+  });
+  return run();
+}
+
 // ─── Monthly Summary ────────────────────────────────────────────────────────
 
 export function getMonthlySummary() {
