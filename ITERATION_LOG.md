@@ -3274,3 +3274,13 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
   - Tampilan diubah menjadi bottom sheet responsif di mobile (`max-h-[90dvh]`, `overscroll-contain`, sticky safe-area footer, tap target ≥44px, `text-base` anti-zoom iOS), mendukung submit Enter, validasi inline, dan guard `saving`.
 - **Testing & Build:** `transaction-update.test.ts` (4 test in-memory SQLite), `edit-transaction-dialog.test.tsx` (5 test UI/mobile), dan 4 test `PUT /api/transactions/:id` di `api.test.ts`. Suite **910/910 tests pass** (114 files), `npx tsc --noEmit` **0 error**, `npm run build` **Complete**.
 - **Git workflow:** branch `feat/innovation-edit-transaction-hardening` → [PR #438](https://github.com/akramram/self-financial-dashboard/pull/438) merged; deploy PM2 `financial-dashboard` + `curl localhost:4321/login` → `200`.
+
+## 2026-12-02 — Inovasi harian: Merge Category UI di Settings
+
+### Hasil
+- **Gap nyata:** merge dua kategori selama ini hanya bisa lewat SQL manual (pitfall UNIQUE constraint `categories.name` terdokumentasi di skill data-diagnostics). Tidak ada jalur UI sama sekali.
+- **Backend:** `mergeCategories(sourceId, targetId)` di `src/lib/db.ts` membungkus semua dalam satu `db.transaction`: UPDATE `transactions.category` + `recurring_transactions.category` dengan match `COLLATE NOCASE` (data lama punya varian kapitalisasi), lalu DELETE baris sumber. Target mempertahankan warna & `monthly_limit`. `POST /api/categories/merge` memvalidasi integer > 0, source != target, 404 kategori tidak ada; `mergeCategoriesApi()` di `api.ts` memakai `assertOk` supaya error server tidak jadi sukses palsu.
+- **UI (`CategorySettings`):** tombol **Merge** per baris (desktop table + mobile card, tap target 44px). Panel inline: `<select>` target (sumber dikecualikan), tombol Merge disabled sampai target dipilih, `ConfirmDialog` destructive, `toast.success` dengan jumlah transaksi yang dipindah, error inline.
+- **Testing:** `category-merge.test.ts` (3 test in-memory SQLite: pindah case-insensitive + delete sumber + target utuh; recurring ikut pindah; self-merge/id asing ditolak). Suite **930 test / 119 files** hijau, `tsc --noEmit` **0 error**, `npm run build` Complete.
+- **Antislop:** tanpa warna baru, kontras AA light+dark, tanpa kontrol mati, copy spesifik tanpa em dash di UI.
+- **Git workflow:** branch `feat/innovation-category-merge` → [PR #443](https://github.com/akramram/self-financial-dashboard/pull/443) merged; deploy PM2 clean rebuild.
