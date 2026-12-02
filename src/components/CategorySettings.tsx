@@ -299,7 +299,7 @@ export default function CategorySettings() {
             <Button
               size="sm"
               variant="destructive"
-              className="h-9 min-h-9 text-xs font-semibold px-3"
+              className="h-9 min-h-9 text-xs font-semibold px-3 bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-500 disabled:bg-red-600/50"
               disabled={!mergeTargetId || merging}
               onClick={handleMerge}
             >
