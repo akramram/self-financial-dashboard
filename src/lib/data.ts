@@ -17,6 +17,8 @@ export interface Transaction {
   done: boolean | 0 | 1;
   created_time: string;
   notes?: string;
+  /** Receipt image filename under data/receipts/, served via /api/receipts/[name]. */
+  receipt?: string | null;
 }
 
 export interface NetworthRecord {

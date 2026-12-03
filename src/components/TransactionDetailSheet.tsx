@@ -1,10 +1,13 @@
 import React from 'react';
 import type { Transaction } from '../lib/data';
 import { formatIdr } from '../lib/utils';
+import { fileToReceiptDataUrl } from '../lib/receiptClient';
+import { notifyDataChanged } from '../lib/dataSync';
+import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Wallet, CreditCard, Receipt, Pencil, Trash2, CheckCircle2, Circle, RotateCcw, CalendarClock, Scissors } from 'lucide-react';
+import { Wallet, CreditCard, Receipt, Pencil, Trash2, CheckCircle2, Circle, RotateCcw, CalendarClock, Scissors, Paperclip, ImageOff, Loader2 } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -50,6 +53,59 @@ export default function TransactionDetailSheet({
   React.useEffect(() => {
     if (open) { setDragY(0); setDragging(false); drag.current = null; }
   }, [open]);
+
+  // ─── Receipt attachment ──────────────────────────────────────────────
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [receipt, setReceipt] = React.useState<string | null>(null);
+  const [receiptBusy, setReceiptBusy] = React.useState(false);
+
+  React.useEffect(() => {
+    setReceipt(transaction?.receipt ?? null);
+  }, [transaction?.id, transaction?.receipt]);
+
+  const onReceiptFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow re-selecting the same file
+    if (!file || !transaction) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      toast.error('Format tidak didukung. Pakai JPEG, PNG, atau WebP');
+      return;
+    }
+    setReceiptBusy(true);
+    try {
+      const dataUrl = await fileToReceiptDataUrl(file);
+      const res = await fetch('/api/receipts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transactionId: transaction.id, dataUrl }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.receipt) throw new Error(json?.error || 'Gagal mengunggah struk');
+      setReceipt(json.receipt);
+      notifyDataChanged('transactions');
+      toast.success('Struk terlampir');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal melampirkan struk');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
+
+  const removeReceipt = async () => {
+    if (!receipt) return;
+    setReceiptBusy(true);
+    try {
+      const res = await fetch(`/api/receipts/${encodeURIComponent(receipt)}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error();
+      setReceipt(null);
+      notifyDataChanged('transactions');
+      toast.success('Struk dihapus');
+    } catch {
+      toast.error('Gagal menghapus struk');
+    } finally {
+      setReceiptBusy(false);
+    }
+  };
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse') return; // mouse users have X + backdrop
@@ -166,6 +222,57 @@ export default function TransactionDetailSheet({
               <span className="text-slate-800 dark:text-white/80 text-right break-words">{transaction.notes}</span>
             </div>
           ) : null}
+
+          {/* Receipt attachment: photo of the physical receipt, stored server-side */}
+          <div className="flex items-center justify-between text-sm gap-3 pt-1">
+            <span className="text-slate-500 dark:text-white/50 shrink-0">Struk</span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={onReceiptFile}
+              aria-label="Pilih foto struk"
+            />
+            {receipt ? (
+              <span className="flex items-center gap-2 min-w-0">
+                <a
+                  href={`/api/receipts/${encodeURIComponent(receipt)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block shrink-0 rounded-lg overflow-hidden border border-slate-300 dark:border-white/[0.12] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  aria-label="Buka struk ukuran penuh"
+                >
+                  <img
+                    src={`/api/receipts/${encodeURIComponent(receipt)}`}
+                    alt="Foto struk transaksi"
+                    className="h-14 w-14 object-cover bg-slate-200 dark:bg-white/[0.06]"
+                    loading="lazy"
+                  />
+                </a>
+                <button
+                  type="button"
+                  onClick={removeReceipt}
+                  disabled={receiptBusy}
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 rounded-lg text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50"
+                >
+                  <ImageOff className="w-4 h-4" aria-hidden="true" /> Hapus
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={receiptBusy}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-lg text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 disabled:opacity-50"
+              >
+                {receiptBusy
+                  ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  : <Paperclip className="w-4 h-4" aria-hidden="true" />}
+                {receiptBusy ? 'Mengunggah...' : 'Lampirkan foto'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="px-6 pb-2">

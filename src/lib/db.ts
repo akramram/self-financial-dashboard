@@ -140,6 +140,7 @@ export function initSchema() {
 
   // Migrations for columns added after initial schema
   try { db.exec(`ALTER TABLE transactions ADD COLUMN notes TEXT DEFAULT ''`); } catch (_) { /* already exists */ }
+  try { db.exec(`ALTER TABLE transactions ADD COLUMN receipt TEXT`); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN end_date TEXT'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN goal_id INTEGER REFERENCES goals(id)'); } catch (_) { /* already exists */ }
@@ -518,6 +519,16 @@ export function updateTransaction(id: number, tx: Partial<any>) {
 
 export function deleteTransaction(id: number) {
   db.prepare('DELETE FROM transactions WHERE id = ?').run(id);
+}
+
+/** Set or clear a transaction's receipt filename (managed via /api/receipts). */
+export function setTransactionReceipt(id: number, receipt: string | null) {
+  db.prepare('UPDATE transactions SET receipt = ? WHERE id = ?').run(receipt, id);
+}
+
+export function getTransactionIdByReceipt(receipt: string) {
+  const row = db.prepare('SELECT id FROM transactions WHERE receipt = ?').get(receipt) as any;
+  return row?.id ?? null;
 }
 
 export function deleteTransactionsBulk(ids: number[]) {

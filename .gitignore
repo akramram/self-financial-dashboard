@@ -127,3 +127,5 @@ node_modules
 
 # Jenius email ingest token (shared secret between cron script and /api/ingest)
 data/ingest.token
+# Receipt photo attachments (user data, never committed)
+data/receipts/
