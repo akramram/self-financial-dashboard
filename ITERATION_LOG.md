@@ -3295,3 +3295,15 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Verifikasi visual headless:** seed struk uji 10x10 px ke tx nyata via API + cookie session sementara → screenshot sheet light & dark (thumbnail termuat `naturalWidth=10`, Hapus rose-on-navy ≈4.7:1 AA) → DELETE via API → kolom `receipt` kembali null, file ter-unlink, sesi sementara dihapus. DB user bersih.
 - **Antislop:** tanpa warna baru (blue/red sudah dipakai di sheet), tanpa badge dekoratif, copy spesifik Bahasa Indonesia tanpa em dash, tidak ada kontrol mati, state busy eksplisit.
 - **Git workflow:** branch `feat/innovation-receipt-attachment` → [PR #445](https://github.com/akramram/self-financial-dashboard/pull/445) merged; deploy PM2 clean rebuild.
+
+## 2026-12-04 — Inovasi harian: share ringkasan periode sebagai kartu gambar
+
+### Hasil
+- **Gap nyata:** dashboard punya share-target inbound (Android Share → Quick Capture), tapi tidak ada jalur keluar: pengguna yang mau pamer/kirim ringkasan bulan ke WhatsApp harus screenshot manual (ikut sidebar, terpotong-potong).
+- **`src/lib/shareCard.ts` (baru, tanpa dependensi — Canvas 2D API):** `buildShareCard(summary)` → data murni (bulan, rentang periode, pemasukan/pengeluaran/tabungan+saving rate/net worth, top 5 kategori); `drawShareCard(ctx, card)` → kartu PNG 1080×1350 (4:5, ramah WhatsApp/IG) dark navy dengan palet existing (emerald/red/gold/slate), aksen strip atas, bar kategori relatif ke max; `renderShareCardPng` + `shareOrDownload` (Web Share API `navigator.share({files})`, fallback unduh otomatis, AbortError = user cancel bukan error).
+- **Pct denominator:** basis persen top kategori = jumlah seluruh `category_totals` non-zero, BUKAN `outcome.total` — `category_totals` menghitung credit expenses + Invest berbeda sehingga pct bisa total >100% (tertangkap vision check: 111% → fix → 85%).
+- **UI (`ShareSummaryButton.tsx`):** tombol ikon 44px di header Pulse sebelah period select; hanya dirender bila `activeSummary` ada (no dead control), busy spinner, toast sonner saat fallback unduh/error.
+- **Testing:** `share-summary-card.test.tsx` (9 test jsdom: buildShareCard top-5/pct/fallback saved, drawShareCard mock ctx, shareOrDownload 3 jalur, tombol 44px + PNG on click). Suite **960 test / 123 files** hijau, `tsc --noEmit` **0 error**, `npm run build` Complete.
+- **Verifikasi visual headless:** bundle esbuild `shareCard.ts` + data Desember 2026 nyata → preview HTML → screenshot browser → vision analyze. Iterasi 1 menangkap 2 cacat: baris kategori ke-5 nabrak footer (spacing 106→92px) dan pct >100%. Re-check: footer aman, kontras AA (`#f8fafc`/`#94a3b8` di `#0f172a`), tanpa warna baru, tanpa em dash di copy UI.
+- **Antislop:** palet existing saja, satu aksen deliberate (emerald), copy spesifik Bahasa Indonesia, tidak ada kontrol mati.
+- **Git workflow:** branch `feat/innovation-share-summary-card` → [PR #447](https://github.com/akramram/self-financial-dashboard/pull/447) merged; deploy PM2 clean rebuild.
