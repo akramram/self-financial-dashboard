@@ -51,6 +51,7 @@ import HealthChip from './HealthChip';
 import KseiCard, { type KseiCardData } from './KseiCard';
 import SectionNavRail from './SectionNavRail';
 import QuickAddTransactionModal from './QuickAddTransactionModal';
+import ShareSummaryButton from './ShareSummaryButton';
 
 function parseCreatedTime(tx: Transaction): Date {
   if (tx.created_time) {
@@ -285,7 +286,9 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
           {/* Period filter pill */}
           <div className="flex items-center justify-between mb-3">
             <p className="text-xs uppercase tracking-wider text-slate-500 dark:text-white/50">Pulse</p>
-            <Select value={filterPeriodId?.toString() ?? "all"} onValueChange={v => { setFilterAllTime(v === "all"); setFilterPeriodId(v === "all" ? null : parseInt(v)); setTxPage(1); }}>
+            <div className="flex items-center gap-2">
+              <ShareSummaryButton summary={activeSummary} />
+              <Select value={filterPeriodId?.toString() ?? "all"} onValueChange={v => { setFilterAllTime(v === "all"); setFilterPeriodId(v === "all" ? null : parseInt(v)); setTxPage(1); }}>
               <SelectTrigger className="w-[150px] min-h-[44px] text-xs bg-slate-100 dark:bg-white/[0.05] border-slate-300 dark:border-white/[0.08] text-slate-600 dark:text-white/60">
                 <SelectValue />
               </SelectTrigger>
@@ -293,7 +296,8 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
                 <SelectItem value="all">All-time</SelectItem>
                 {periodOptions.map(p => <SelectItem key={p.id} value={p.id.toString()}>{p.month}</SelectItem>)}
               </SelectContent>
-            </Select>
+              </Select>
+            </div>
           </div>
 
           {/* Balance Hero */}
