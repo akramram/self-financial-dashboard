@@ -14,7 +14,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../co
 
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
     <AddTransactionForm client:load />
-    <AddNetworthForm client:load />
+    <div id="networth" class="scroll-mt-20">
+      <AddNetworthForm client:load />
+    </div>
   </div>
 
   <Card>

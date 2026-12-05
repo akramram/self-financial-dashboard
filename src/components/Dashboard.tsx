@@ -47,6 +47,7 @@ import GoalsSnapshot from './GoalsSnapshot';
 import TransactionDetailSheet from './TransactionDetailSheet';
 import ConvertToInstallmentModal from './ConvertToInstallmentModal';
 import SplitTransactionDialog from './SplitTransactionDialog';
+import NetworthNudge from './NetworthNudge';
 import HealthChip from './HealthChip';
 import KseiCard, { type KseiCardData } from './KseiCard';
 import SectionNavRail from './SectionNavRail';
@@ -527,6 +528,7 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
             {/* Net Worth mini chart */}
             <GlassCard className="sm:col-span-2">
               <h3 className="text-base font-semibold text-slate-800 dark:text-white/80 mb-2">Net Worth Trend</h3>
+              <NetworthNudge networth={networth} activeMonth={activePeriod} />
               <div className="h-48">
                 <NetworthChart data={filteredNetworth} />
               </div>
