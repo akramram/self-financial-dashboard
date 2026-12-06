@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createTransaction, fetchCategories } from '../lib/api';
 import type { Category, Transaction } from '../lib/data';
-import { getActivePeriod, periodForDate, parseQuickAmount } from '../lib/utils';
+import { getActivePeriod, periodForDate, parseQuickAmount, parseSmartTitle, type SmartTitleParse } from '../lib/utils';
 import { useCategorySuggestion } from '../hooks/useCategorySuggestion';
 import { notifyDataChanged } from '../lib/dataSync';
 
@@ -128,6 +128,30 @@ export function useTransactionForm({ onSaved }: UseTransactionFormOptions = {}) 
   /** True while the transaction still sits at the default "now" timestamp */
   const isJustNow = !dateTouchedRef.current;
 
+  // Smart single-line title: "Kopi 25rb kemarin" typed into Title is parsed
+  // into { title, amount, date }. Opt-in only, shown as a suggestion chip;
+  // never mutates the title by itself. Only suggest a date while the form is
+  // still at "Just now" so a deliberately picked date is never overridden.
+  const smartTitle: SmartTitleParse | null = useMemo(() => {
+    const raw = title.trim();
+    if (!raw) return null;
+    const p = parseSmartTitle(raw);
+    const wantsAmount = p.amount != null && !amount.trim();
+    const wantsDate = p.date != null && isJustNow && p.date !== txDate;
+    if (!wantsAmount && !wantsDate) return null;
+    return p;
+    // dateTouchedRef is not reactive; isJustNow is recomputed each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, amount, txDate, isJustNow]);
+
+  /** Apply the smart-title suggestion: clean title + fill amount/date. */
+  const applySmartTitle = useCallback(() => {
+    if (!smartTitle) return;
+    setTitle(smartTitle.title);
+    if (smartTitle.amount != null && !amount.trim()) setAmount(String(smartTitle.amount));
+    if (smartTitle.date != null && isJustNow) handleDateChange(smartTitle.date);
+  }, [smartTitle, amount, isJustNow, handleDateChange]);
+
   const buildPayload = useCallback((force = false) => {
     const monthName = `${month} ${year}`;
     const monthIdx = MONTH_OPTIONS.indexOf(month) + 1;
@@ -212,6 +236,7 @@ export function useTransactionForm({ onSaved }: UseTransactionFormOptions = {}) 
     amount, setAmount, type, setType, done, setDone, notes, setNotes,
     // derived
     parsedAmount, isAmountValid, previewAmount, isJustNow,
+    smartTitle, applySmartTitle,
     categories,
     suggestedCategory, confidence, suggestionLoading, isAutoFilled,
     // status

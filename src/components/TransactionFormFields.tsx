@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { History, X, Loader2 } from 'lucide-react';
+import { History, X, Loader2, Sparkles } from 'lucide-react';
 import DateTimePicker from '@/components/ui/datetime-picker';
 import {
   Select,
@@ -149,10 +149,34 @@ export default function TransactionFormFields({ ctrl, variant, formId }: Transac
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g. 🏠 Kontrakan"
+          placeholder="Kopi 25rb kemarin"
           ref={compact ? titleRef : undefined}
           className={compact ? undefined : 'h-11 min-h-[44px] text-base'}
         />
+        <p className="text-xs text-slate-600 dark:text-white/50">
+          Bisa satu baris: judul + nominal + &quot;kemarin&quot;. Contoh: &quot;Kopi 25rb kemarin&quot;.
+        </p>
+        {ctrl.smartTitle && (
+          <button
+            type="button"
+            data-testid="smart-title-chip"
+            onClick={ctrl.applySmartTitle}
+            className="w-full inline-flex items-center gap-2 rounded-lg border border-mint-400/40 dark:border-mint-500/30 bg-mint-500/10 dark:bg-mint-500/15 px-3 text-left text-sm text-slate-900 dark:text-mint-400 hover:bg-mint-500/20 dark:hover:bg-mint-500/25 transition-colors min-h-[44px]"
+            title="Terapkan hasil deteksi ke kolom judul, nominal, dan tanggal"
+          >
+            <Sparkles className="w-4 h-4 shrink-0 text-mint-700 dark:text-mint-400" aria-hidden="true" />
+            <span className="flex-1 min-w-0">
+              <span className="font-medium break-words">{ctrl.smartTitle.title}</span>
+              {ctrl.smartTitle.amount != null && (
+                <span className="text-mint-700 dark:text-mint-400"> · Rp{ctrl.smartTitle.amount.toLocaleString('id-ID')}</span>
+              )}
+              {ctrl.smartTitle.dateWord && (
+                <span className="text-slate-600 dark:text-white/60"> · {ctrl.smartTitle.dateWord}</span>
+              )}
+            </span>
+            <span className="shrink-0 text-xs font-semibold text-mint-700 dark:text-mint-400">Pakai</span>
+          </button>
+        )}
       </div>
 
       <div className="space-y-1.5">

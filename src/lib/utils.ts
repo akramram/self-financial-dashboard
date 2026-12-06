@@ -47,6 +47,55 @@ export function parseQuickAmount(raw: string): number | null {
 }
 
 /**
+ * Smart single-line title parsing for Quick Add: "Kopi 25rb kemarin" →
+ * { title: "Kopi", amount: 25000, date: <yesterday ISO> }. Detects the same
+ * quick-amount tokens as parseQuickAmount plus relative day words
+ * (kemarin/yesterday/hari ini/today). Returns amount/date = null when absent.
+ * Opt-in UX: callers show a suggestion chip, the raw title is never mutated
+ * without the user tapping apply.
+ * ponytail: relative words only (no "senin lalu" / "2 hari lalu"); add when
+ * real usage shows demand.
+ */
+export interface SmartTitleParse {
+  title: string;
+  amount: number | null;
+  /** YYYY-MM-DD (local) when a relative day word matched, else null. */
+  date: string | null;
+  /** Which relative word matched, for the chip label ("kemarin"). */
+  dateWord: string | null;
+}
+
+export function parseSmartTitle(raw: string, today: Date = new Date()): SmartTitleParse {
+  let text = raw;
+  let amount: number | null = null;
+  let date: string | null = null;
+  let dateWord: string | null = null;
+
+  const m = text.match(/([\d.,]+\s*(?:jt|juta|rb|ribu|k|m)\b|[\d.,]{4,})/i);
+  if (m) {
+    const parsed = parseQuickAmount(m[1].replace(/\s+/g, ''));
+    if (parsed != null) {
+      amount = parsed;
+      text = text.replace(m[0], ' ');
+    }
+  }
+
+  const dm = text.match(/\b(kemarin|yesterday|hari ini|today)\b/i);
+  if (dm) {
+    dateWord = dm[1].toLowerCase();
+    const d = new Date(today);
+    if (dateWord === 'kemarin' || dateWord === 'yesterday') d.setDate(d.getDate() - 1);
+    date = d.toLocaleDateString('en-CA');
+    text = text.replace(dm[0], ' ');
+  }
+
+  let title = text.replace(/\s+/g, ' ').replace(/[\s\-–—,·]+$/, '').replace(/^[\s\-–—,·]+/, '').trim();
+  // Never strip the amount token if nothing would remain ("25rb" alone).
+  if (!title && raw.trim()) title = raw.trim();
+  return { title, amount, date, dateWord };
+}
+
+/**
  * Returns the current active billing period based on the 21st-of-month kickoff rule.
  * Each period runs from the 21st of a month to the 20th of the next month.
  * The period is named after the month it ends in (the 20th).
