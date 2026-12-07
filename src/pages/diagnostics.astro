@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import DataHealthHub from '../components/DataHealthHub';
+import DuplicateReview from '../components/DuplicateReview';
 ---
 
 <Layout title="Data Health - Financial Dashboard">
@@ -12,4 +13,15 @@ import DataHealthHub from '../components/DataHealthHub';
   </div>
 
   <DataHealthHub client:load />
+
+  <section class="mt-8 space-y-3">
+    <div>
+      <h2 class="text-lg font-bold text-slate-900 dark:text-white">Transaksi Ganda</h2>
+      <p class="text-slate-600 dark:text-white/50 text-sm">
+        Baris dengan judul, nominal, tipe, dan periode sama yang tercatat dalam rentang 10 menit. Biasanya
+        akibat ketuk ganda atau kiriman ulang struk email.
+      </p>
+    </div>
+    <DuplicateReview client:load />
+  </section>
 </Layout>
