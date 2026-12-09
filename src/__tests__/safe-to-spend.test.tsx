@@ -60,6 +60,28 @@ describe('SafeToSpend — daily allowance card', () => {
     expect(screen.getByText('Over IDR 120.000')).toBeInTheDocument();
   });
 
+  it('clamps a negative allowance to IDR 0 and shows the daily deficit', async () => {
+    const NEGATIVE = {
+      ...HEALTHY,
+      status: 'over',
+      remaining_budget: -4_400_000,
+      daily_safe_to_spend: -400_000,
+      left_today: -400_000,
+      spent_today: 0,
+      credit_expenses_charged: 7_730_198,
+    };
+    vi.stubGlobal('fetch', vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve(NEGATIVE) } as Response)
+    ));
+    render(<SafeToSpend />);
+    await waitFor(() => expect(screen.getByTestId('sts-card')).toBeInTheDocument());
+    // No "IDR 400.000 / hari" allowance for a deficit.
+    expect(screen.getByText('IDR 0')).toBeInTheDocument();
+    expect(screen.getByText(/Defisit IDR 400\.000 \/ hari dari income periode ini/)).toBeInTheDocument();
+    expect(screen.getByText(/Kartu kredit periode ini/)).toBeInTheDocument();
+    expect(screen.getByText(/IDR 7\.730\.198/)).toBeInTheDocument();
+  });
+
   it('shows neutral empty state (not error) when API returns no_active_period 404', async () => {
     vi.stubGlobal('fetch', vi.fn(() =>
       Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({ error: 'no_active_period' }) } as unknown as Response)

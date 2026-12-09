@@ -9,6 +9,8 @@ interface SafeToSpendData {
   end_date: string;
   income: number;
   total_spent: number;
+  /** Credit expenses charged this period; paid from next period's income. */
+  credit_expenses_charged?: number;
   remaining_budget: number;
   days_elapsed: number;
   days_total: number;
@@ -43,7 +45,7 @@ const STATUS_CONFIG = {
     border: 'border-gold-400/40 dark:border-gold-700/40',
     icon: <Minus className="w-4 h-4" />,
     label: 'Hemat',
-    description: 'Pengeluaran hari ini melebihi batas aman',
+    description: 'Batas harian tipis, jaga pengeluaran hari ini',
   },
   over: {
     accent: 'bg-red-500',
@@ -134,6 +136,13 @@ export default function SafeToSpend({ periodId }: Props) {
 
   const cfg = STATUS_CONFIG[data.status];
 
+  // A negative allowance is a deficit, not a spendable amount: clamp the big
+  // number to 0 and surface the overage separately instead of printing
+  // "IDR 434.273 / hari" for a negative balance.
+  const dailyAllowance = Math.max(0, data.daily_safe_to_spend);
+  const dailyDeficit = data.daily_safe_to_spend < 0 ? Math.abs(data.daily_safe_to_spend) : 0;
+  const creditCharged = data.credit_expenses_charged ?? 0;
+
   // Left today indicator
   const leftTodayPositive = data.left_today >= 0;
   const pctLeftToday = data.daily_safe_to_spend > 0
@@ -146,7 +155,7 @@ export default function SafeToSpend({ periodId }: Props) {
     : 0;
 
   return (
-    <div data-testid="sts-card" className={`bg-card relative overflow-hidden glass-card border ${cfg.border} shadow-none`}>
+    <div data-testid="sts-card" className={`bg-card relative overflow-hidden glass-card border ${cfg.border} shadow-none p-4 sm:p-5`}>
       {/* Top accent bar, status color marker (hierarchy, not decoration) */}
       <div className={`absolute top-0 left-0 right-0 h-1 ${cfg.accent}`} />
 
@@ -167,7 +176,7 @@ export default function SafeToSpend({ periodId }: Props) {
           {/* The big number */}
           <div className="flex items-baseline gap-3 mt-2">
             <p className={`text-3xl font-bold tracking-tight ${leftTodayPositive ? 'text-slate-800 dark:text-slate-100' : 'text-red-600 dark:text-red-400'}`}>
-              {formatIdr(Math.abs(data.daily_safe_to_spend))}
+              {formatIdr(dailyAllowance)}
             </p>
             <span className="text-xs text-slate-500 dark:text-slate-400">/ hari</span>
           </div>
@@ -175,6 +184,12 @@ export default function SafeToSpend({ periodId }: Props) {
           <p className={`text-xs mt-1 ${cfg.text}`}>
             {cfg.description}
           </p>
+
+          {dailyDeficit > 0 && (
+            <p className="text-[11px] mt-0.5 text-red-600 dark:text-red-400 font-semibold">
+              Defisit {formatIdr(dailyDeficit)} / hari dari income periode ini
+            </p>
+          )}
 
           {/* Mini progress: spent today vs safe-to-spend */}
           <div className="mt-3">
@@ -246,6 +261,13 @@ export default function SafeToSpend({ periodId }: Props) {
             style={{ width: `${Math.min(100, data.time_elapsed_pct)}%` }}
           />
         </div>
+        {creditCharged > 0 && (
+          <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+            Kartu kredit periode ini:{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-300">{formatIdr(creditCharged)}</span>,
+            dibayar periode depan
+          </p>
+        )}
       </div>
     </div>
   );

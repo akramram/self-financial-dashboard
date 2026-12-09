@@ -44,11 +44,11 @@ class FakeDate extends RealDate {
 const localISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Salary-cycle-like period around today: [today−9 … today+1].
+/** Salary-cycle-like period around today: [today−9 … today+2].
  *  With now frozen at 10:00: days_total = 12, days_elapsed = 10, days_remaining = 2. */
 function seedWindowPeriod() {
   const start = new RealDate(FAKE_TODAY.getFullYear(), FAKE_TODAY.getMonth(), FAKE_TODAY.getDate() - 9);
-  const end = new RealDate(FAKE_TODAY.getFullYear(), FAKE_TODAY.getMonth(), FAKE_TODAY.getDate() + 1);
+  const end = new RealDate(FAKE_TODAY.getFullYear(), FAKE_TODAY.getMonth(), FAKE_TODAY.getDate() + 2);
   testDb.db
     .prepare('INSERT INTO periods (month, start_date, end_date) VALUES (?, ?, ?)')
     .run('Test Window', localISO(start), localISO(end));
@@ -124,7 +124,7 @@ describe('GET /api/safe-to-spend — unpaid obligations', () => {
     expect(body.daily_safe_to_spend).toBe(500_000);
   });
 
-  it('(d) done spending is still counted in full', async () => {
+  it('(d) done credit_expense is excluded from the cash envelope and reported separately', async () => {
     const p = seedWindowPeriod();
     testDb.db
       .prepare('INSERT INTO monthly_income (period_id, date, income) VALUES (?, ?, ?)')
@@ -135,9 +135,44 @@ describe('GET /api/safe-to-spend — unpaid obligations', () => {
     });
 
     const { body } = await call(p.id);
-    expect(body.total_spent).toBe(500_000);
-    expect(body.remaining_budget).toBe(500_000);
-    expect(body.daily_safe_to_spend).toBe(250_000);
+    // Charged now, settled by next period's credit_payment: counting it here
+    // would double count the same rupiah across two periods.
+    expect(body.total_spent).toBe(400_000);
+    expect(body.credit_expenses_charged).toBe(100_000);
+    expect(body.remaining_budget).toBe(600_000);
+    expect(body.daily_safe_to_spend).toBe(300_000);
+  });
+
+  it('envelope matches the dashboard outcome definition (cash + credit_payment)', async () => {
+    const p = seedWindowPeriod();
+    testDb.db
+      .prepare('INSERT INTO monthly_income (period_id, date, income) VALUES (?, ?, ?)')
+      .run(p.id, localISO(new Date()), INCOME);
+    seedTransaction(testDb.db, p.id, { type: 'cash', done: 1, amount: 100_000 });
+    seedTransaction(testDb.db, p.id, {
+      type: 'credit_payment', done: 1, amount: 200_000, payment_method: 'Credit Card',
+    });
+    seedTransaction(testDb.db, p.id, {
+      type: 'credit_expense', done: 1, amount: 50_000, payment_method: 'Credit Card',
+    });
+
+    const { body } = await call(p.id);
+    expect(body.total_spent).toBe(300_000); // cash 100k + credit_payment 200k
+    expect(body.credit_expenses_charged).toBe(50_000);
+    expect(body.remaining_budget).toBe(700_000);
+  });
+
+  it('counts period days date-only, without the +1 rounding inflation', async () => {
+    const p = seedWindowPeriod();
+    testDb.db
+      .prepare('INSERT INTO monthly_income (period_id, date, income) VALUES (?, ?, ?)')
+      .run(p.id, localISO(new Date()), INCOME);
+
+    const { body } = await call(p.id);
+    // Seed window = [today-9 … today+1] → 12 calendar days, day 10 today.
+    expect(body.days_total).toBe(12);
+    expect(body.days_elapsed).toBe(10);
+    expect(body.days_remaining).toBe(2);
   });
 
   it('(e) done credit_payment is counted in total_spent under Cashflow-Net', async () => {
