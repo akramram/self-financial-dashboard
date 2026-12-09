@@ -3343,3 +3343,15 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Testing:** suite **1001/1001 hijau** (128 file), `tsc --noEmit` 0 error, `npm run build` Complete.
 - **Git workflow:** branch `feat/innovation-budget-limit` → [PR #454](https://github.com/akramram/self-financial-dashboard/pull/454) merged; deploy PM2 + restart.
 - **Catatan backlog:** PR #332 (recurring installment audit, 22 Okt) `CONFLICTING` — perlu di-close atau rebase manual.
+
+## 2026-12-09 (malam) — Safe to Spend konsisten dengan kartu lain
+
+### Hasil
+- **Bug nyata (trust):** satu periode menampilkan tiga kebenaran berbeda di layar yang sama. Available Balance **IDR 2.953.199**, tapi kartu Safe to Spend bilang **Over Budget, -IDR 434.273/hari** ("pengeluaran melebihi income"); Spending Pulse menulis **Day 20 of 31**, kartu lain **Day 19 of 30**.
+- **Akar 1 — double count:** `total_spent` menjumlah cash + credit_expense + credit_payment. Credit expense periode ini dibayar lewat credit_payment periode depan, jadi rupiah yang sama dihitung dua kali lintas periode. Definisi kanonik app (dashboard `outcome.total`, savings rate, budget pace) adalah cash + credit_payment. Setelah fix: remaining = 23.000.000 − 20.046.801 = **2.953.199** (sama dengan Available Balance), allowance **IDR 268.473/hari**, status `tight` (bukan `over`).
+- **Akar 2 — off-by-one hari:** `end_date + T23:59:59` + `Math.round(...)+1` membuat periode 21→20 jadi 31 hari dan hari ini 20. Sekarang date-only: **Day 19 of 30**, 63.3% waktu terpakai. `SpendingPulse` punya bug sama (`Math.ceil(...)+1`, end 23:59:59.999) dan ikut dibereskan → keempat label hari di dashboard kini identik.
+- **Transparansi:** field baru `credit_expenses_charged` + baris "Kartu kredit periode ini: IDR 7.730.198, dibayar periode depan" supaya selisih charged vs cash-out tidak lagi tak terjelaskan. Allowance negatif di-clamp ke **IDR 0** dengan baris "Defisit X / hari" (sebelumnya `Math.abs()` mencetak angka defisit seolah allowance).
+- **Visual:** kartu sebelumnya `padding: 0` (konten menempel border, terkonfirmasi via getBoundingClientRect); kini `p-4 sm:p-5`. `spent_today` memakai tanggal lokal, bukan UTC.
+- **Testing:** `safe-to-spend.test.ts` kasus (d) diubah ke envelope kanonik + 3 test baru (envelope = dashboard, day math 12/10/2, defisit UI), `components.test.tsx` +1 test day math. Suite **1005/1005 hijau** (128 file), `npm run build` Complete.
+- **Verifikasi visual headless:** light + dark + mobile 390 (`docOverflow:false`, padding 20px, teks tidak terpotong), API live periode 46 cocok angka dashboard.
+- **Git workflow:** branch `fix/innovation-safe-to-spend-coherence` → [PR #455](https://github.com/akramram/self-financial-dashboard/pull/455) merged; deploy PM2 clean rebuild.
