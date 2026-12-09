@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import LoadingState from './ui/loading-state';
+import BudgetLimitDialog from './BudgetLimitDialog';
 import type { MonthlySummary, Category, Transaction } from '../lib/data';
 import { formatIdr } from '../lib/utils';
 import { fetchTransactions } from '../lib/api';
+import { suggestLimit } from '../lib/budget-limit';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -50,6 +52,8 @@ import {
   Search,
   X,
   SlidersHorizontal,
+  Pencil,
+  Plus,
 } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -71,6 +75,14 @@ export default function BudgetReport({ summaries, categories }: Props) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
+  // Local mirror so a saved limit re-renders immediately (props are SSR-frozen).
+  const [localCategories, setLocalCategories] = useState<Category[]>(categories);
+  useEffect(() => {
+    setLocalCategories(categories);
+  }, [categories]);
+
+  const [limitTarget, setLimitTarget] = useState<{ id: number; name: string; color: string } | null>(null);
+
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [categoryTransactions, setCategoryTransactions] = useState<Transaction[]>([]);
@@ -80,11 +92,11 @@ export default function BudgetReport({ summaries, categories }: Props) {
 
   const categoryMap = useMemo(() => {
     const map: Record<string, Category> = {};
-    categories.forEach((c) => {
+    localCategories.forEach((c) => {
       map[c.name] = c;
     });
     return map;
-  }, [categories]);
+  }, [localCategories]);
 
   // Aggregate category spending
   const categoryStats = useMemo(() => {
@@ -104,7 +116,7 @@ export default function BudgetReport({ summaries, categories }: Props) {
     });
 
     // Ensure categories with limits but no spending are shown
-    categories.forEach((cat) => {
+    localCategories.forEach((cat) => {
       if (!stats[cat.name] && cat.monthly_limit > 0) {
         stats[cat.name] = { spent: 0, limit: cat.monthly_limit, months: 0 };
       }
@@ -137,7 +149,7 @@ export default function BudgetReport({ summaries, categories }: Props) {
         months: data.months,
       };
     });
-  }, [summaries, filterMonth, isAllTime, categories, categoryMap]);
+  }, [summaries, filterMonth, isAllTime, localCategories, categoryMap]);
 
   // Summary counts
   const totalBudget = categoryStats.reduce((s, c) => s + c.limit, 0);
@@ -275,6 +287,19 @@ export default function BudgetReport({ summaries, categories }: Props) {
   const monthToPeriodId = (monthLabel: string): number | undefined => {
     const match = summaries.find((s) => s.month === monthLabel);
     return match?.period_id;
+  };
+
+  // Suggestion basis: the 3 most recent periods, independent of the page filter
+  // (a limit is a standing target, not a property of the month being viewed).
+  const limitSuggestion = useMemo(
+    () => (limitTarget ? suggestLimit(limitTarget.name, summaries, 3) : { amount: null, periods: 0, average: 0 }),
+    [limitTarget, summaries],
+  );
+
+  const handleLimitSaved = (categoryId: number, limit: number) => {
+    setLocalCategories((prev) =>
+      prev.map((c) => (c.id === categoryId ? { ...c, monthly_limit: limit } : c)),
+    );
   };
 
   const openCategoryDialog = async (catName: string) => {
@@ -510,6 +535,23 @@ export default function BudgetReport({ summaries, categories }: Props) {
           </div>
         </div>
 
+        {/* Coverage note: the page measures adherence, so be explicit about how
+            much spend sits outside a limit and make the rows one click away. */}
+        {unbudgetedCount > 0 && (
+          <p className="text-xs text-slate-500 dark:text-white/50 break-words">
+            <span className="font-semibold text-gold-700 dark:text-gold-400">{unbudgetedCount} kategori</span>{' '}
+            belum punya limit, jadi pengeluarannya tidak dihitung di Budget Adherence.{' '}
+            <button
+              type="button"
+              onClick={() => setStatusFilter((prev) => (prev === 'unbudgeted' ? 'all' : 'unbudgeted'))}
+              className="font-semibold text-emerald-700 dark:text-emerald-400 underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded"
+              aria-pressed={statusFilter === 'unbudgeted'}
+            >
+              {statusFilter === 'unbudgeted' ? 'Tampilkan semua' : 'Lihat yang belum'}
+            </button>
+          </p>
+        )}
+
         {/* Status Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-slate-200/60 dark:border-white/[0.08]">
           <button
@@ -660,7 +702,22 @@ export default function BudgetReport({ summaries, categories }: Props) {
                       </div>
                     </TableCell>
                     <TableCell className="text-right text-slate-500 dark:text-white/60">
-                      {hasLimit ? formatIdr(row.limit) : '-'}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLimitTarget({ id: categoryMap[row.name]?.id ?? 0, name: row.name, color: row.color || '#94a3b8' });
+                        }}
+                        className={`min-h-[32px] rounded-md px-2 text-xs tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
+                          hasLimit
+                            ? 'text-slate-500 dark:text-white/60 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white'
+                            : 'text-emerald-700 dark:text-emerald-400 font-semibold hover:bg-emerald-500/10'
+                        }`}
+                        aria-label={hasLimit ? `Ubah limit ${row.name}` : `Tetapkan limit ${row.name}`}
+                        title={hasLimit ? 'Ubah limit' : 'Tetapkan limit'}
+                      >
+                        {hasLimit ? formatIdr(row.limit) : 'Tetapkan'}
+                      </button>
                     </TableCell>
                     <TableCell className="text-right font-medium text-slate-900 dark:text-white">
                       {formatIdr(row.spent)}
@@ -832,14 +889,32 @@ export default function BudgetReport({ summaries, categories }: Props) {
                             />
                           </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLimitTarget({ id: categoryMap[row.name]?.id ?? 0, name: row.name, color: row.color || '#94a3b8' });
+                          }}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-white/50 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded"
+                          aria-label={`Ubah limit ${row.name}`}
+                        >
+                          <Pencil className="w-3 h-3" aria-hidden="true" />
+                          Ubah limit
+                        </button>
                       </>
                     ) : (
-                      <Badge
-                        variant="outline"
-                        className="text-[11px] text-slate-500 dark:text-white/50 border-slate-300 dark:border-white/20"
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setLimitTarget({ id: categoryMap[row.name]?.id ?? 0, name: row.name, color: row.color || '#94a3b8' });
+                        }}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-emerald-600/30 bg-emerald-500/10 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                        aria-label={`Tetapkan limit ${row.name}`}
                       >
-                        No Limit
-                      </Badge>
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                        Tetapkan limit
+                      </button>
                     )}
                   </div>
                 </div>
@@ -943,6 +1018,16 @@ export default function BudgetReport({ summaries, categories }: Props) {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Inline limit editor — the page that measures adherence can now define it */}
+      <BudgetLimitDialog
+        open={limitTarget !== null}
+        category={limitTarget}
+        currentLimit={limitTarget ? (categoryMap[limitTarget.name]?.monthly_limit ?? 0) : 0}
+        suggestion={limitSuggestion}
+        onClose={() => setLimitTarget(null)}
+        onSaved={handleLimitSaved}
+      />
     </div>
   );
 }
