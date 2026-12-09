@@ -276,6 +276,23 @@ describe('SpendingPulse', () => {
     expect(screen.getByText('PACE')).toBeInTheDocument();
   });
 
+  it('reports a 21st→20th period as 30 days, date-only (no 31-day off-by-one)', () => {
+    // July 2026 period = 21 Jun → 20 Jul. Freeze on 9 Jul 2026 = day 19 of 30.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 6, 9, 18, 0, 0));
+    try {
+      render(
+        <SpendingPulse
+          summaries={[makeSummary('July 2026', 10_000_000, 4_000_000)]}
+          activeMonth="July 2026"
+        />,
+      );
+      expect(screen.getByText('Day 19 of 30')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('shows Cash vs Credit when both are positive', () => {
     render(
       <SpendingPulse

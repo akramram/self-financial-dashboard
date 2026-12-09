@@ -6,15 +6,21 @@ import { db } from '../../lib/db';
  *
  * Computes the daily "safe-to-spend" allowance for the active (or specified) salary period.
  *
- * Formula (Cashflow-Net):
- *   totalSpent        = Σ(done = 1 AND type IN ('cash','credit_expense','credit_payment'))
- *   unpaidObligations = Σ(done = 0 AND type IN ('cash','credit_payment')) — same period.
+ * Formula (envelope, canonical):
+ *   totalSpent          = Σ(done = 1 AND type IN ('cash','credit_payment'))
+ *     Exactly `outcome.total` from getMonthlySummary() — the same envelope the
+ *     dashboard "Spent" card, savings rate and Available Balance use. A
+ *     credit_expense is NOT cash out this period (it is settled by next
+ *     period's credit_payment), so counting both would double count the same
+ *     rupiah across two periods.
+ *   creditExpensesCharged = Σ(done = 1 AND type = 'credit_expense')
+ *     Reported separately for transparency: charged now, paid next period.
+ *   unpaidObligations   = Σ(done = 0 AND type IN ('cash','credit_payment')) — same period.
  *     Mirrors the projected-balance definition (glance.unpaidTotal). Unpaid
- *     credit_expense is NOT included: it is already counted when the expense
- *     is created (including it here would double count).
- *   remainingBudget   = income − totalSpent − unpaidObligations
- *   daysRemaining     = period end date − today (minimum 0)
- *   dailySafeToSpend  = remainingBudget / max(1, daysRemaining)
+ *     credit_expense is excluded for the same reasons as above.
+ *   remainingBudget     = income − totalSpent − unpaidObligations
+ *   daysRemaining       = period end date − today (minimum 0), date-only math
+ *   dailySafeToSpend    = remainingBudget / max(1, daysRemaining)
  *
  * Also returns:
  *   unpaidObligations — sum of unpaid cash + unpaid credit_payment this period
@@ -31,6 +37,7 @@ interface SafeToSpendResponse {
   end_date: string;
   income: number;
   total_spent: number;
+  credit_expenses_charged: number;
   unpaid_obligations: number;
   remaining_budget: number;
   days_elapsed: number;
@@ -74,15 +81,29 @@ export const GET: APIRoute = async ({ url }) => {
     .get(period.id) as { income: number } | undefined;
   const income = incomeRow?.income ?? 0;
 
-  // --- Total spent (done spending transactions: cash + credit_expense + credit_payment) ---
+  // --- Total spent (cash out this period: cash + credit_payment) ---
+  // This is exactly getMonthlySummary().outcome.total. credit_expense is NOT
+  // included: it is a liability settled by next period's credit_payment.
   const spentRow = db
     .prepare(
       `SELECT COALESCE(SUM(amount), 0) as total
        FROM transactions
-       WHERE period_id = ? AND done = 1 AND type IN ('cash', 'credit_expense', 'credit_payment')`
+       WHERE period_id = ? AND done = 1 AND type IN ('cash', 'credit_payment')`
     )
     .get(period.id) as { total: number };
   const totalSpent = spentRow.total;
+
+  // --- Credit expenses charged this period (paid next period) ---
+  // Surfaced separately so the card can explain the gap between "charged"
+  // and "cash out" without adding it to the envelope.
+  const creditChargedRow = db
+    .prepare(
+      `SELECT COALESCE(SUM(amount), 0) as total
+       FROM transactions
+       WHERE period_id = ? AND done = 1 AND type = 'credit_expense'`
+    )
+    .get(period.id) as { total: number };
+  const creditExpensesCharged = creditChargedRow.total;
 
   // --- Unpaid obligations (committed spend, not yet paid) ---
   // done = 0 AND type IN ('cash','credit_payment') — same definition as the
@@ -98,17 +119,29 @@ export const GET: APIRoute = async ({ url }) => {
     .get(period.id) as { total: number };
   const unpaidObligations = unpaidRow.total;
 
-  // --- Period days computation ---
+  // --- Period days computation (date-only, mirrors budget-pace) ---
+  // Using T23:59:59 for the end date rounds the duration up and inflates both
+  // days_total and days_elapsed by one (31/20 instead of 30/19 for a 21st→20th
+  // period). Normalise both ends to midnight so day 1 is the start date.
   const startDate = new Date(period.start_date + 'T00:00:00');
-  const endDate = new Date(period.end_date + 'T23:59:59');
+  const endDate = new Date(period.end_date + 'T00:00:00');
   const now = new Date();
+  const todayStart = new Date(now);
+  todayStart.setHours(0, 0, 0, 0);
 
   const msPerDay = 1000 * 60 * 60 * 24;
   const daysTotal = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / msPerDay) + 1);
-  const daysElapsed = Math.min(
-    daysTotal,
-    Math.max(1, Math.round((now.getTime() - startDate.getTime()) / msPerDay) + 1)
-  );
+  let daysElapsed: number;
+  if (todayStart.getTime() >= endDate.getTime()) {
+    daysElapsed = daysTotal;
+  } else if (todayStart.getTime() >= startDate.getTime()) {
+    daysElapsed = Math.min(
+      daysTotal,
+      Math.max(0, Math.round((todayStart.getTime() - startDate.getTime()) / msPerDay) + 1)
+    );
+  } else {
+    daysElapsed = 0;
+  }
   const daysRemaining = Math.max(0, daysTotal - daysElapsed);
 
   // --- Core computation ---
@@ -116,7 +149,10 @@ export const GET: APIRoute = async ({ url }) => {
   const dailySafeToSpend = daysRemaining > 0 ? remainingBudget / daysRemaining : remainingBudget;
 
   // --- Spent today ---
-  const todayStr = now.toISOString().slice(0, 10);
+  // Local calendar date (not UTC) so the window matches the user's day.
+  const todayStr = `${todayStart.getFullYear()}-${String(todayStart.getMonth() + 1).padStart(2, '0')}-${String(
+    todayStart.getDate()
+  ).padStart(2, '0')}`;
   const todayRow = db
     .prepare(
       `SELECT COALESCE(SUM(amount), 0) as total
@@ -159,6 +195,7 @@ export const GET: APIRoute = async ({ url }) => {
     end_date: period.end_date,
     income,
     total_spent: totalSpent,
+    credit_expenses_charged: Math.round(creditExpensesCharged),
     unpaid_obligations: Math.round(unpaidObligations),
     remaining_budget: remainingBudget,
     days_elapsed: daysElapsed,

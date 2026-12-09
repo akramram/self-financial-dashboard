@@ -50,8 +50,9 @@ function getPeriodDates(activeMonth: string): { start: Date; end: Date } {
   const startYear = monthIdx === 0 ? year - 1 : year;
   const start = new Date(startYear, startMonth, 21);
 
-  // End: 20th of named month
-  const end = new Date(year, monthIdx, 20, 23, 59, 59, 999);
+  // End: 20th of named month, at midnight. Using 23:59:59 here rounds the
+  // duration up and reports a 30-day cycle as "31 days" (Day 20 of 31).
+  const end = new Date(year, monthIdx, 20);
 
   return { start, end };
 }
@@ -74,12 +75,17 @@ export default function SpendingPulse({ summaries, activeMonth, transactions }: 
 
     const { start, end } = getPeriodDates(activeMonth);
     const now = new Date();
+    const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-    // Clamp to period boundaries
-    const effectiveNow = now < start ? start : now > end ? end : now;
+    // Clamp to period boundaries (date-only so day 1 is the start date)
+    const effectiveNow = todayMidnight < start ? start : todayMidnight > end ? end : todayMidnight;
 
-    const daysTotal = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-    const daysElapsed = Math.max(1, Math.ceil((effectiveNow.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+    const dayMs = 1000 * 60 * 60 * 24;
+    const daysTotal = Math.max(1, Math.round((end.getTime() - start.getTime()) / dayMs) + 1);
+    const daysElapsed = Math.min(
+      daysTotal,
+      Math.max(1, Math.round((effectiveNow.getTime() - start.getTime()) / dayMs) + 1)
+    );
     const daysRemaining = Math.max(0, daysTotal - daysElapsed);
 
     const pctTimeElapsed = Math.min(100, (daysElapsed / daysTotal) * 100);
