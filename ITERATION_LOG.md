@@ -3330,3 +3330,16 @@ Audit KUR-59/FIN-015+016: foundation shadcn + migrasi tabel & form ternyata suda
 - **Testing:** `smart-title.test.tsx` (11 test: 6 parse murni, 4 hook gating/apply/date-guard, 1 UI chip end-to-end di QuickAddTransactionModal). Suite **976/976 hijau** (125 files), `tsc --noEmit` 0 error, `npm run build` Complete. Palette-shades guard test sempat menangkap `text-mint-300` tak terdefinisi → diganti `mint-400`.
 - **Verifikasi visual headless:** sesi sementara via tabel `sessions` + cookie CDP → chip light+dark tanpa clipping, mobile 375px `hOverflow:false`, klik `Pakai` terbukti mengisi Title=Kopi / Amount=25000 / chip hilang; sesi dihapus, DB bersih.
 - **Git workflow:** branch `feat/innovation-smart-title-parse` → [PR #451](https://github.com/akramram/self-financial-dashboard/pull/451) merged; deploy PM2 clean rebuild.
+
+## 2026-12-09 — WIP salvage: limit bulanan per kategori dari halaman /budget
+
+### Hasil
+- **Konteks:** sesi 2026-12-08 18:25 meninggalkan WIP belum di-commit (`budget-limit.ts`, `BudgetLimitDialog.tsx`, test, diff `BudgetReport.tsx` +96/-11). Satu test merah (`rejects an absurdly large amount` memakai `9999jt` = 9,9 miliar, masih di bawah cap 100 miliar) — jadi WIP terancam hilang tanpa PR.
+- **Gap nyata:** halaman Budget mengukur kepatuhan terhadap limit, tapi satu-satunya cara mengeset limit ada di Settings > Categories. Dialog inline menutup loop itu tanpa pindah halaman.
+- **`BudgetLimitDialog`:** editor limit per kategori dengan sintaks cepat (`1,5jt`, `750rb`, `2.500.000`), preview nominal, dan pendaftaran kategori transaksi-only sebelum PATCH supaya limit tidak 404. Kosong / `0` = hapus limit.
+- **`budget-limit.ts`:** `parseLimitInput` (cap 100 miliar) + `suggestLimit` (rata-rata 3 periode terakhir, pembulatan ke ATAS supaya limit tidak lahir sudah over-budget; kategori tanpa spend dihitung 0).
+- **`BudgetReport`:** mirror `localCategories` agar baris re-render setelah simpan (props SSR beku), pencatat cakupan "N kategori belum punya limit" dengan toggle filter, tombol pensil per baris.
+- **Test fix:** kasus absurd diganti ke `999999jt` (± Rp1T) — bukan menurunkan cap, karena `9999jt` memang sah di bawah batas.
+- **Testing:** suite **1001/1001 hijau** (128 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Git workflow:** branch `feat/innovation-budget-limit` → [PR #454](https://github.com/akramram/self-financial-dashboard/pull/454) merged; deploy PM2 + restart.
+- **Catatan backlog:** PR #332 (recurring installment audit, 22 Okt) `CONFLICTING` — perlu di-close atau rebase manual.
