@@ -195,3 +195,158 @@ export function summarizeInstallments(input: SummarizeInstallmentsInput): Instal
     items,
   };
 }
+
+/** Convert a "December 2026" label to "2026-12"; null when unparseable. */
+export function periodMonthToYYYYMM(periodMonth: string): string | null {
+  const parts = periodMonth.trim().split(/\s+/);
+  if (parts.length < 2) return null;
+  const idx = MONTH_NAMES.indexOf(parts[0]);
+  const year = parseInt(parts[1], 10);
+  if (idx === -1 || isNaN(year)) return null;
+  return `${year}-${String(idx + 1).padStart(2, '0')}`;
+}
+
+/** Shift a YYYY-MM key by whole months (can be negative). */
+export function shiftYYYYMM(yyyymm: string, offsetMonths: number): string | null {
+  const parsed = parseYYYYMM(yyyymm);
+  if (!parsed) return null;
+  const zeroBased = parsed.year * 12 + (parsed.month - 1) + offsetMonths;
+  const year = Math.floor(zeroBased / 12);
+  const month = (zeroBased % 12) + 1;
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+export interface InstallmentCommitmentItem {
+  id: number;
+  title: string;
+  monthlyAmount: number;
+  totalTenor: number | null;
+  remainingTenor: number;
+  payoffYYYYMM: string;
+  payoffMonth: string; // "April 2027"
+}
+
+export interface InstallmentCommitment {
+  activeCount: number;
+  /** Total billed per period while every active installment still runs. */
+  monthlyInstallment: number;
+  /** Sum of remaining principal-ish obligation for items with a known payoff. */
+  knownLiability: number;
+  /** Active installments with no end_date and no tenor in the title. */
+  unknownPayoffCount: number;
+  items: InstallmentCommitmentItem[];
+  lastPayoffYYYYMM: string | null;
+  lastPayoffMonth: string | null;
+}
+
+/**
+ * Aggregates only the active installment commitments: monthly run rate, the
+ * remaining liability with a known payoff, and the latest payoff month.
+ * Items whose payoff already passed are dropped rather than counted as zero.
+ */
+export function summarizeInstallmentCommitments(input: SummarizeInstallmentsInput): InstallmentCommitment {
+  const { recurring = [], transactions = [], currentPeriodMonth } = input;
+  const summary = summarizeInstallments({ recurring, transactions, currentPeriodMonth });
+
+  const currentYYYYMM =
+    (currentPeriodMonth ? periodMonthToYYYYMM(currentPeriodMonth) : null) ||
+    (() => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    })();
+
+  const items: InstallmentCommitmentItem[] = [];
+  let unknownPayoffCount = 0;
+
+  for (const it of summary.items) {
+    if (!it.active || it.isCompleted) continue;
+    if (it.remainingTenor !== null && it.remainingTenor <= 0) continue;
+
+    let payoffYYYYMM: string | null = null;
+    if (it.endDate && it.endDate >= currentYYYYMM) {
+      payoffYYYYMM = it.endDate;
+    } else if (it.remainingTenor !== null) {
+      payoffYYYYMM = shiftYYYYMM(currentYYYYMM, it.remainingTenor - 1);
+    }
+
+    if (!payoffYYYYMM) {
+      unknownPayoffCount++;
+      continue;
+    }
+
+    items.push({
+      id: it.id,
+      title: it.cleanTitle || it.title,
+      monthlyAmount: it.monthlyAmount,
+      totalTenor: it.totalTenor,
+      remainingTenor: it.remainingTenor ?? 1,
+      payoffYYYYMM,
+      payoffMonth: formatYYYYMMToPeriodMonth(payoffYYYYMM),
+    });
+  }
+
+  items.sort((a, b) => a.payoffYYYYMM.localeCompare(b.payoffYYYYMM));
+
+  const lastPayoffYYYYMM = items.length > 0 ? items[items.length - 1].payoffYYYYMM : null;
+
+  return {
+    activeCount: items.length,
+    monthlyInstallment: items.reduce((acc, it) => acc + it.monthlyAmount, 0),
+    knownLiability: items.reduce((acc, it) => acc + it.monthlyAmount * it.remainingTenor, 0),
+    unknownPayoffCount,
+    items,
+    lastPayoffYYYYMM,
+    lastPayoffMonth: lastPayoffYYYYMM ? formatYYYYMMToPeriodMonth(lastPayoffYYYYMM) : null,
+  };
+}
+
+export interface RecurringRunRate {
+  /** Active recurring bills that still apply in the reference period. */
+  currentMonthly: number;
+  /** Active bills already past their end_date, excluded from currentMonthly. */
+  endedCount: number;
+  /** Run rate once the active installments above are paid off. */
+  afterInstallmentMonthly: number;
+  /** Rupiah freed per period after the last installment. */
+  freedMonthly: number;
+  referenceYYYYMM: string;
+}
+
+/**
+ * Current recurring run rate, plus what it drops to once installments finish.
+ * Bills whose end_date already passed are excluded so the freed amount is not
+ * inflated by commitments that no longer bill.
+ */
+export function computeRecurringRunRate(
+  recurring: RecurringTransaction[],
+  monthlyInstallment: number,
+  currentPeriodMonth?: string | null,
+): RecurringRunRate {
+  const referenceYYYYMM =
+    (currentPeriodMonth ? periodMonthToYYYYMM(currentPeriodMonth) : null) ||
+    (() => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    })();
+
+  let currentMonthly = 0;
+  let endedCount = 0;
+
+  for (const r of recurring) {
+    if (!r.active) continue;
+    if (r.end_date && r.end_date < referenceYYYYMM) {
+      endedCount++;
+      continue;
+    }
+    currentMonthly += r.amount;
+  }
+
+  const freedMonthly = Math.min(currentMonthly, Math.max(0, monthlyInstallment));
+  return {
+    currentMonthly,
+    endedCount,
+    afterInstallmentMonthly: currentMonthly - freedMonthly,
+    freedMonthly,
+    referenceYYYYMM,
+  };
+}

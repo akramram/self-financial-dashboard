@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import LoadingState from './ui/loading-state';
 import type { RecurringTransaction } from '../lib/data';
 import { fetchRecurringTransactions, createRecurringTransaction, updateRecurringTransactionApi, deleteRecurringTransactionApi } from '../lib/api';
-import { formatIdr } from '../lib/utils';
+import { formatIdr, getActivePeriodMonth } from '../lib/utils';
+import InstallmentCommitmentPanel from './InstallmentCommitmentPanel';
 import { useConfirm } from './ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -328,6 +329,8 @@ export default function RecurringManager() {
           </p>
         </div>
       </div>
+
+      <InstallmentCommitmentPanel recurring={recurring} currentPeriodMonth={getActivePeriodMonth()} />
 
       <div className="glass-card p-5">
         {/* Header & Add Button */}

@@ -91,8 +91,9 @@ describe('RecurringManager: Overview & Filter Hub', () => {
     expect(screen.getByText('IDR 2.800.000')).toBeInTheDocument();
 
     // Cash active: 1500000 + 500000 = 2.000.000
+    // (scoped to the card: the installment panel can repeat the same total)
     expect(screen.getByText('Komitmen Cash')).toBeInTheDocument();
-    expect(screen.getByText('IDR 2.000.000')).toBeInTheDocument();
+    expect(screen.getByText('Komitmen Cash').closest('.glass-card')).toHaveTextContent('IDR 2.000.000');
 
     // Credit active: 800000
     expect(screen.getByText('Kewajiban Kredit')).toBeInTheDocument();
