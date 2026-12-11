@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import BudgetReport from '../components/BudgetReport';
+import BudgetAdherenceHistory from '../components/BudgetAdherenceHistory';
 import { getMonthlySummary, getCategories, db } from '../lib/db';
 
 const summaries = getMonthlySummary();
@@ -29,4 +30,8 @@ for (const s of summaries) {
     categories={categories}
     client:load
   />
+
+  <div class="mt-8">
+    <BudgetAdherenceHistory client:load />
+  </div>
 </Layout>
