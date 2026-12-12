@@ -53,6 +53,7 @@ import KseiCard, { type KseiCardData } from './KseiCard';
 import SectionNavRail from './SectionNavRail';
 import QuickAddTransactionModal from './QuickAddTransactionModal';
 import ShareSummaryButton from './ShareSummaryButton';
+import PeriodClosingCard from './PeriodClosingCard';
 
 function parseCreatedTime(tx: Transaction): Date {
   if (tx.created_time) {
@@ -417,6 +418,12 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
           <div className="mb-4">
             <SafeToSpend />
           </div>
+
+          {/* Period Closing Card: "di mana saya akan berakhir?" — only last 10 days */}
+          <PeriodClosingCard
+            summaries={summaries}
+            activePeriodId={activeSummary?.period_id ?? null}
+          />
 
           {/* Spending Pulse + Safe to Spend merged */}
           <GlassCard className="mb-4">
