@@ -1,5 +1,17 @@
 # Iteration Log
 
+## 2026-12-13 — Inovasi harian: kartu proyeksi penutupan periode di Dashboard
+
+### Hasil
+- **Gap nyata:** Dashboard menampilkan allowance harian (SafeToSpend) dan pace per kategori (BudgetPace), tapi tidak ada jawaban langsung atas "di mana saya akan berakhir 7 hari lagi?". Kartu ini mengisi celah itu — tepat relevan saat Dec 13 (7 hari sebelum periode tutup Dec 20).
+- **`PeriodClosingCard.tsx` (baru):** Kartu compact yang HANYA tampil saat `days_remaining ≤ 10`. Fetch `/api/safe-to-spend` (endpoint existing, tidak butuh API baru). Menampilkan: countdown strip (bar per hari dengan warna elapsed/remaining/projection), proyeksi total akhir periode (`total_spent + avg_7d × days_remaining`), surplus/defisit vs pemasukan, laju harian, dan delta % vs periode sebelumnya. Status badge 4-tier: Sesuai jalur / Potensi Over Budget / Di atas periode lalu / Lebih hemat dari periode lalu (threshold 5%).
+- **Progress bar dual-layer:** Layer transparan = proyeksi (dengan warna status), layer solid = already spent. ARIA-label menyebut kedua persentase.
+- **Previous period comparison:** Diambil dari `summaries` prop (sudah tersedia di Dashboard), sort by date descending → ambil periode terdekat sebelum aktif. Tidak perlu endpoint tambahan.
+- **Antislop:** Semua teks ≥ `slate-500 / white/50` (WCAG AA — fix dari rancangan awal yang sempat pakai `slate-400 / white/30`), tidak ada warna baru (palet existing: emerald/amber/rose/teal), copy Bahasa Indonesia spesifik, `break-words` pada nominal, `GlassCard` pattern, tidak ada kontrol mati.
+- **Testing:** 14 test case jsdom: hidden saat `days_remaining > 10`, render saat threshold 10, proyeksi matematis benar (16M + 450K×7 = 19.15M), status badge semua tier, "Potensi defisit" vs "Potensi sisa", vs-prev-period comparison, error API graceful, suite tanpa summaries. Suite **1046/1046 test** (1044 pass, 2 pre-existing contrast dari BudgetAdherenceHistory & brand-color-aa), `npm run build` Complete.
+- **Data live December 2026:** Proyeksi ≈ 19.5M vs income 23M → surplus ~3.5M → status "Sesuai jalur". Vs November 2026 (20.3M) → hemat ~3.8%.
+- **Git workflow:** branch `feat/innovation-period-closing-card` → [PR #460](https://github.com/akramram/self-financial-dashboard/pull/460) merged; deploy PM2 clean rebuild (stop → rm dist → build → start ecosystem → save) + curl `/` 302.
+
 ## 2026-11-25 — Fitur: Backup SQLite 1-klik + auto-backup sebelum kickoff
 
 ### Hasil
