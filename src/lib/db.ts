@@ -3825,6 +3825,72 @@ export interface BudgetPacePeriodOption {
   is_active: boolean;
 }
 
+export interface CategoryBudgetStatus {
+  period_id: number;
+  period_label: string;
+  days_remaining: number;
+  categories: { category: string; limit: number; spent: number }[];
+}
+
+/**
+ * Lean per-category limit vs spend for the active period.
+ * Same envelope as getBudgetPace (done=1, cash + credit_expense) but without
+ * the transaction lists and timeline — this one is polled by the add-form
+ * guardrail on every form mount, so the payload stays small.
+ */
+export function getCategoryBudgetStatus(periodId?: number): CategoryBudgetStatus {
+  const activePeriod = getActivePeriod();
+  const period = periodId
+    ? (db.prepare('SELECT * FROM periods WHERE id = ?').get(periodId) as any)
+    : activePeriod;
+  if (!period) {
+    return { period_id: 0, period_label: 'N/A', days_remaining: 0, categories: [] };
+  }
+
+  const startDate = new Date(period.start_date + 'T00:00:00');
+  const endDate = new Date(period.end_date + 'T00:00:00');
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const msPerDay = 86_400_000;
+  const daysTotal = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / msPerDay) + 1);
+  let daysElapsed = 0;
+  if (today.getTime() >= endDate.getTime()) daysElapsed = daysTotal;
+  else if (today.getTime() >= startDate.getTime()) {
+    daysElapsed = Math.min(daysTotal, Math.round((today.getTime() - startDate.getTime()) / msPerDay) + 1);
+  }
+
+  const limitRows = db.prepare('SELECT name, monthly_limit FROM categories WHERE monthly_limit > 0').all() as any[];
+  // Aggregate case-insensitively so 'Istri' and 'istri' cannot split one limit.
+  const spentRows = db.prepare(`
+    SELECT LOWER(TRIM(category)) AS key, SUM(amount) AS spent
+    FROM transactions
+    WHERE period_id = ? AND done = 1 AND type IN ('cash', 'credit_expense')
+    GROUP BY LOWER(TRIM(category))
+  `).all(period.id) as any[];
+  const spentByKey = new Map<string, number>(spentRows.map((r) => [String(r.key), Number(r.spent) || 0]));
+
+  // One row per limit, keyed by lower(name). When two category rows differ only
+  // by case, keep the larger limit instead of listing the pair twice.
+  const byKey = new Map<string, { category: string; limit: number }>();
+  for (const row of limitRows) {
+    const key = String(row.name).trim().toLowerCase();
+    const limit = Number(row.monthly_limit) || 0;
+    const prev = byKey.get(key);
+    if (!prev || limit > prev.limit) byKey.set(key, { category: String(row.name), limit });
+  }
+
+  return {
+    period_id: period.id,
+    period_label: period.month,
+    days_remaining: Math.max(0, daysTotal - daysElapsed),
+    categories: Array.from(byKey.entries()).map(([key, v]) => ({
+      category: v.category,
+      limit: v.limit,
+      spent: spentByKey.get(key) ?? 0,
+    })),
+  };
+}
+
 export interface BudgetPaceResult {
   period_id: number;
   /** True when no period covers today (gap between salary day and kickoff) and the latest started period is shown instead. */
