@@ -182,7 +182,7 @@ function GridCell({
           />
         </div>
         {/* Percentage label */}
-        <span className={`text-[9px] font-bold tabular-nums leading-none ${cell.spent === 0 ? 'text-slate-400 dark:text-white/40' : STATUS_TEXT[cell.status]}`}>
+        <span className={`text-[9px] font-bold tabular-nums leading-none ${cell.spent === 0 ? 'text-slate-500 dark:text-white/50' : STATUS_TEXT[cell.status]}`}>
           {cell.spent === 0 ? '—' : `${Math.round(cell.pct)}%`}
         </span>
       </button>
@@ -439,7 +439,7 @@ export default function BudgetAdherenceHistory() {
                   <td className="px-3 py-1 text-center">
                     <div className="flex flex-col items-center gap-0.5">
                       {cat.overCount === 0 ? (
-                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">0</span>
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">0</span>
                       ) : (
                         <span className={`text-xs font-bold ${cat.overCount >= 3 ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
                           {cat.overCount}/{periods.length}

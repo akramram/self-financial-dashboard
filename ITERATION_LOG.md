@@ -1,5 +1,18 @@
 # Iteration Log
 
+## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
+
+### Hasil
+- **Gap nyata:** limit kategori baru terlihat SETELAH transaksi tersimpan (dashboard `CategoryBudgets`, `/budget`). Saat mengetik nominal, form tidak memberi tahu apakah kategori ini masih di bawah limit. Keputusan overspend jadi kejutan belakangan, bukan informasi saat memutuskan.
+- **`CategoryBudgetGuardrail.tsx` (baru):** blok 3 baris di bawah field Category, tampil di `/add` dan bottom-sheet quick add (keduanya memakai `TransactionFormFields`). Menampilkan `terpakai / limit`, bar dua lapis (solid = sudah terpakai, transparan = tambahan dari nominal yang sedang diketik), dan caption spesifik: `88% terpakai setelah ini · sisa IDR 367.953` atau `Lewat limit IDR 837.883 setelah ini`. Warna mengikuti palet existing (emerald <75%, amber 75-100%, rose >100%).
+- **`GET /api/category-budget-status` + `getCategoryBudgetStatus()`:** payload kecil khusus guardrail (kategori ber-limit + spent periode aktif). Tidak memakai `/api/budget-pace` yang ikut mengirim daftar transaksi + timeline — guardrail dipanggil di setiap mount form, jadi payload harus ringan. Envelope sama dengan dashboard (`done=1`, `cash + credit_expense`), jadi angkanya tidak pernah beda dengan kartu Budget. Agregasi `LOWER(TRIM(category))` supaya `Istri` dan `istri` tidak memecah satu limit.
+- **State & perilaku:** kategori tanpa limit atau kategori tak dikenal → tidak render (tidak ada noise); fetch gagal → senyap, form tetap jalan (progressive enhancement); loading → skeleton setinggi bar supaya form tidak melompat. Cache modul 20 detik + invalidasi lewat `fin-data-changed`, jadi setelah simpan/hapus angka langsung ikut.
+- **Bonus kontras (pre-existing):** 3 kegagalan WCAG AA yang tersisa dari PR #459/#460 dibereskan — `text-slate-400` di sel kosong heatmap, `text-emerald-600` (3.8:1) di `BudgetAdherenceHistory` dan `PeriodClosingCard` → `700`. Suite kontras (`tiny-text-contrast`, `slate500-pair-contrast`, `brand-color-aa`) kini hijau semua.
+- **Testing:** 11 test komponen jsdom (render angka, peringatan lewat limit, teks "lewat limit" bukan sisa negatif, sembunyi tanpa limit, case-insensitive, gagal API senyap, refetch setelah simpan, skeleton, update tanpa reload) + 6 test integrasi `getCategoryBudgetStatus` (envelope cocok SQL langsung untuk semua kategori, `credit_payment` tidak ikut, nama kolaps case). Suite **1062/1062 hijau** (134 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Verifikasi visual headless:** sesi cookie di-inject ke CDP, viewport 390px. Light + dark: `docOverflow:false`, blok 316x54px, semua teks terbaca (`Limit Belanja`, `IDR 2.182.047 / IDR 3.000.000`, `88% terpakai setelah ini · sisa IDR 367.953`). Data live Desember 2026: Belanja 73% → 88% setelah 450rb (amber), Istri 126% (rose, "Lewat limit IDR 837.883"), Makanan tanpa limit → tersembunyi. Quick-add sheet: tampil bersih di atas sticky footer, tidak tertutup.
+- **Catatan:** pill "Konfirmasi" email (fixed kiri-bawah, selalu tampil walau antrean 0) menutupi konten apa pun yang lewat di bawahnya saat halaman di-scroll. Bukan regresi hari ini, tapi kandidat perbaikan berikutnya.
+- **Git workflow:** branch `feat/innovation-budget-guardrail` → PR → merged; deploy PM2 clean rebuild.
+
 ## 2026-12-13 — Inovasi harian: kartu proyeksi penutupan periode di Dashboard
 
 ### Hasil

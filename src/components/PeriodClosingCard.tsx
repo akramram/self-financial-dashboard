@@ -198,7 +198,7 @@ export default function PeriodClosingCard({ summaries, activePeriodId }: Props) 
           </p>
           <p
             className={`text-lg font-bold tabular-nums break-words ${
-              isOver ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+              isOver ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
             }`}
           >
             {isOver ? '-' : '+'}{formatIdr(Math.abs(surplusOrDeficit))}
@@ -237,7 +237,7 @@ export default function PeriodClosingCard({ summaries, activePeriodId }: Props) 
             vs {previousSummary?.month}:
             <span
               className={`ml-1 font-semibold ${
-                prevDelta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'
+                prevDelta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'
               }`}
             >
               {prevDelta > 0 ? '+' : ''}{prevDeltaPct !== null ? `${prevDeltaPct.toFixed(1)}%` : formatIdr(Math.abs(prevDelta))}

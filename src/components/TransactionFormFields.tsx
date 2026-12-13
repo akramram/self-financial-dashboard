@@ -25,6 +25,7 @@ import {
   TX_TYPE_OPTIONS,
   type TransactionFormController,
 } from '../hooks/useTransactionForm';
+import CategoryBudgetGuardrail from './CategoryBudgetGuardrail';
 
 interface TransactionFormFieldsProps {
   ctrl: TransactionFormController;
@@ -229,6 +230,11 @@ export default function TransactionFormFields({ ctrl, variant, formId }: Transac
             ? 'Category auto-suggested from your history, override anytime'
             : 'Pick an existing category or type a new one'}
         </p>
+
+        {/* Budget guardrail — shows the category limit before saving, so an
+            overspend is a decision, not a surprise. Hidden for categories
+            without a monthly_limit (nothing to guard). */}
+        <CategoryBudgetGuardrail category={category} amount={parsedAmount ?? 0} className="pt-1" />
       </div>
 
       {/* Paid/Done — whole row is the tap target (KUR-213 A2, ≥44px) */}
