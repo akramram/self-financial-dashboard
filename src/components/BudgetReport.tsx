@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import LoadingState from './ui/loading-state';
 import BudgetLimitDialog from './BudgetLimitDialog';
+import IncomeEnvelopeCard from './IncomeEnvelopeCard';
 import type { MonthlySummary, Category, Transaction } from '../lib/data';
 import { formatIdr } from '../lib/utils';
+import { budgetedTotals } from '../lib/envelope';
 import { fetchTransactions } from '../lib/api';
 import { suggestLimit } from '../lib/budget-limit';
 import { Button } from '@/components/ui/button';
@@ -171,6 +173,26 @@ export default function BudgetReport({ summaries, categories }: Props) {
     [budgetedCategories]
   );
   const overallAdherencePct = totalBudgetedLimit > 0 ? (totalBudgetedSpent / totalBudgetedLimit) * 100 : 0;
+
+  // Income envelope: limits vs income for ONE period. "All Months" multiplies
+  // limits by the period count (see categoryStats), which would make the total
+  // meaningless against a single income figure, so all-time shows the newest
+  // period and labels it. Uses localCategories so a saved limit updates here too.
+  const envelopePeriod = useMemo(() => {
+    if (isAllTime) return summaries.length ? summaries[summaries.length - 1] : null;
+    return summaries.find((s) => s.month === filterMonth) ?? null;
+  }, [summaries, isAllTime, filterMonth]);
+
+  const envelope = useMemo(() => {
+    if (!envelopePeriod) return null;
+    const { limit, spent } = budgetedTotals(envelopePeriod.category_totals, localCategories);
+    return {
+      income: envelopePeriod.income ?? 0,
+      limit,
+      spent,
+      periodLabel: envelopePeriod.month,
+    };
+  }, [envelopePeriod, localCategories]);
 
   // Filtered and sorted category rows
   const filteredStats = useMemo(() => {
@@ -442,6 +464,9 @@ export default function BudgetReport({ summaries, categories }: Props) {
           </div>
         </div>
       </div>
+
+      {/* Income envelope: total limits vs the income they come out of */}
+      {envelope && <IncomeEnvelopeCard {...envelope} />}
 
       {/* Budget Adherence & Efficiency Overview */}
       {totalBudgetedLimit > 0 && (

@@ -82,6 +82,20 @@ describe('BudgetReport Hub & Status Filtering', () => {
     expect(screen.getByText(/88\.8% Used/i)).toBeInTheDocument();
   });
 
+  it('shows the income envelope card comparing total limits with income', () => {
+    render(<BudgetReport summaries={mockSummaries} categories={mockCategories} />);
+
+    const card = screen.getByTestId('income-envelope');
+    expect(card).toHaveTextContent('Alokasi dari Pemasukan');
+    expect(card).toHaveTextContent('October 2026');
+    // 10M income, 4M limits (Entertainment has no limit) -> 6M unassigned
+    expect(card).toHaveTextContent('IDR 6.000.000');
+    // spent inside budgeted categories only: 1.5M + 1.2M + 0.85M
+    expect(card).toHaveTextContent('IDR 3.550.000');
+    expect(card).toHaveTextContent('IDR 450.000');
+    expect(card).toHaveTextContent('limit 40% pemasukan');
+  });
+
   it('correctly badges categories in table with status indicators including No Limit', () => {
     render(<BudgetReport summaries={mockSummaries} categories={mockCategories} />);
 

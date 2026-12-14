@@ -1,5 +1,17 @@
 # Iteration Log
 
+## 2026-12-15 — Inovasi harian: kartu alokasi pemasukan vs total limit kategori di /budget
+
+### Hasil
+- **Gap nyata:** limit per kategori menjawab "boleh belanja berapa", tapi total semua limit tidak pernah dibandingkan dengan pemasukan yang membiayainya. Halaman Budget menampilkan Total Budget dan Total Spent, tanpa jawaban "berapa pemasukan yang belum punya pos?". Di periode Desember 2026: pemasukan IDR 23.000.000, total limit IDR 15.400.000 → **IDR 7.600.000 belum dialokasikan**.
+- **`IncomeEnvelopeCard.tsx` (baru):** kartu ringkas di /budget tepat di bawah KPI. Satu angka fokus (`Belum dialokasikan` atau `Lewat dari pemasukan` bila limit > pemasukan), satu bar bertumpuk (terpakai emerald solid / sisa limit emerald transparan / lewat rose / belum dialokasikan abu), tiga nominal (`Pemasukan`, `Terpakai dari limit` + % limit, `Sisa limit`), dan footnote bahwa hanya kategori ber-limit yang dihitung. Income 0 → tidak render; belum ada limit → empty state mengarahkan ke ikon pensil di tabel bawah.
+- **`src/lib/envelope.ts` (baru, pure):** `computeEnvelope()` memodelkan bar ke ukuran envelope `allocated = max(limit, spent)`: porsi di atas pemasukan jadi slice rose `over`, sisanya `unallocated = income − allocated`. Segmen selalu menjumlah tepat ke `max(income, allocated)` untuk semua kombinasi (termasuk spent > limit dan limit > income). `budgetedTotals()` menjumlah limit + belanja kategori ber-limit untuk SATU periode, case-insensitive (`Istri` = `istri`), kategori limit 0 / tanpa limit tidak ikut.
+- **`BudgetReport.tsx`:** memakai `localCategories` sehingga limit yang baru disimpan lewat `BudgetLimitDialog` langsung memperbarui kartu. Mode "All Months" memakai periode terbaru (limit × jumlah periode akan menyesatkan terhadap satu angka pemasukan) dan memberi label periodenya; pindah dropdown periode mengganti angka (November 2026: terpakai 105% limit → sisa limit IDR 0).
+- **Antislop:** palet existing (emerald/rose/slate), tanpa badge dekoratif, copy Bahasa Indonesia spesifik tanpa em dash, angka `break-words` (tidak `truncate`), semua warna teks ≥ WCAG AA (terukur 6.97:1 dark, 7.51:1 light), status unset/over/ok punya copy sendiri, tidak ada kontrol mati.
+- **Testing:** 15 test baru (11 unit murni: envelope math, jumlah segmen selalu 100%, status over/unset, input kotor; 5 komponen jsdom: angka fokus, lebar segmen, peringatan rose, empty state, income 0, anti em dash) + 1 test integrasi BudgetReport. Suite **1079/1079 hijau** (136 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Verifikasi visual headless:** sesi cookie di-inject ke CDP. Mobile 390px light + dark, desktop 1280 dark: `docOverflow:false`, tidak ada text node ter-clip, grid 3 kolom di desktop dan stacked di mobile. Data live Desember 2026 cocok dengan dashboard/guardrail: 14.014.478 terpakai (91% limit) + 1.385.522 sisa + 7.600.000 belum dialokasikan = 23.000.000.
+- **Git workflow:** branch `feat/innovation-income-envelope` → PR → merged; deploy PM2 clean rebuild.
+
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
 ### Hasil
