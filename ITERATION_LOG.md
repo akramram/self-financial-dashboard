@@ -10,7 +10,7 @@
 - **Antislop:** palet existing (emerald/rose/slate), tanpa badge dekoratif, copy Bahasa Indonesia spesifik tanpa em dash, angka `break-words` (tidak `truncate`), semua warna teks ≥ WCAG AA (terukur 6.97:1 dark, 7.51:1 light), status unset/over/ok punya copy sendiri, tidak ada kontrol mati.
 - **Testing:** 15 test baru (11 unit murni: envelope math, jumlah segmen selalu 100%, status over/unset, input kotor; 5 komponen jsdom: angka fokus, lebar segmen, peringatan rose, empty state, income 0, anti em dash) + 1 test integrasi BudgetReport. Suite **1079/1079 hijau** (136 file), `tsc --noEmit` 0 error, `npm run build` Complete.
 - **Verifikasi visual headless:** sesi cookie di-inject ke CDP. Mobile 390px light + dark, desktop 1280 dark: `docOverflow:false`, tidak ada text node ter-clip, grid 3 kolom di desktop dan stacked di mobile. Data live Desember 2026 cocok dengan dashboard/guardrail: 14.014.478 terpakai (91% limit) + 1.385.522 sisa + 7.600.000 belum dialokasikan = 23.000.000.
-- **Git workflow:** branch `feat/innovation-income-envelope` → PR → merged; deploy PM2 clean rebuild.
+- **Git workflow:** branch `feat/innovation-income-envelope` → [PR #462](https://github.com/akramram/self-financial-dashboard/pull/462). Merge tertunda: cron butuh approval untuk merge remote (`gh pr merge` diblokir). Deploy PM2 clean rebuild sudah live dengan perubahan ini. Status di PR #462: OPEN.
 
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
