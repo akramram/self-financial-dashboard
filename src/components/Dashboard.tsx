@@ -54,6 +54,7 @@ import SectionNavRail from './SectionNavRail';
 import QuickAddTransactionModal from './QuickAddTransactionModal';
 import ShareSummaryButton from './ShareSummaryButton';
 import PeriodClosingCard from './PeriodClosingCard';
+import PeriodClosingChecklist from './PeriodClosingChecklist';
 
 function parseCreatedTime(tx: Transaction): Date {
   if (tx.created_time) {
@@ -424,6 +425,9 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
             summaries={summaries}
             activePeriodId={activeSummary?.period_id ?? null}
           />
+
+          {/* Tutup Buku checklist: open loose ends before the period closes */}
+          <PeriodClosingChecklist activePeriodId={activeSummary?.period_id ?? null} />
 
           {/* Spending Pulse + Safe to Spend merged */}
           <GlassCard className="mb-4">
