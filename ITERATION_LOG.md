@@ -9,7 +9,7 @@
 - **Antislop:** pakai token warna existing (slate-500 / dark:white/50, sama dengan baris bell di sebelahnya → kontras AA), tanpa badge dekoratif, tidak ada em dash di copy UI, label Bahasa Indonesia spesifik, semua kontrol punya aksi nyata (event → dialog), tanpa menambah dependencies.
 - **Testing:** 4 test baru — 3 di `email-review-modal.test.tsx` (pill dengan count setelah "Nanti", pill hilang saat antrean kosong, event `email-review-open` membuka dialog empty-state + tombol Sync) dan 1 di `command-palette.test.tsx` (aksi Konfirmasi Email dispatch `email-review-open`). Suite **1067/1067 hijau** (134 file), `tsc --noEmit` 0 error, `npm run build` Complete.
 - **Verifikasi visual headless:** sesi cookie di-inject via CDP. Mobile 390px: pill (2) 78×46 di x=16 y=702, tabs top 763.5 (tidak bertumpuk), `docOverflow:false`; klik pill → dialog "Konfirmasi Transaksi 1 / 2". Menu mobile → baris "Konfirmasi email" → dialog terbuka. Desktop 1280px: pill `display:none`, baris sidebar terlihat (12,799 216×44, bell di bawahnya utuh, tidak terpotong), ⌘K → "Konfirmasi Email" → dialog "1 / 2". Antrean email nyata tidak disentuh (2 pending tetap pending).
-- **Git workflow:** branch `feat/innovation-email-review-entrypoint` → PR → merged; deploy PM2 clean rebuild.
+- **Git workflow:** branch `feat/innovation-email-review-entrypoint` → PR #464 (open; merge ditolak di cron mode, menunggu approve user). Build branch sudah di-deploy ke PM2 dan terverifikasi; setelah PR di-merge perlu clean rebuild dari `main`.
 
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
