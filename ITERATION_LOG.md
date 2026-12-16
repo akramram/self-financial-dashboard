@@ -1,5 +1,17 @@
 # Iteration Log
 
+## 2026-12-16 — Inovasi harian: kartu Tutup Buku (checklist hal terbuka sebelum periode tutup)
+
+### Hasil
+- **Gap nyata:** `PeriodClosingCard` menjawab "di mana saya akan berakhir?", tapi tidak menjawab "apa yang masih menggantung supaya buku bisa ditutup rapi?". Tanggal 16 Des (4 hari sebelum periode tutup) ada 1 email Jenius menunggu konfirmasi dan 2 kategori lewat limit (Istri, Belanja Pribadi) yang tidak muncul sebagai satu daftar aksi.
+- **`src/lib/closing-checklist.ts` (pure):** `buildClosingChecklist()` menyusun lima pemeriksaan periode aktif, urut tetap: tagihan `done=0` (+ total nominal), email `pending_email_tx.status='pending'`, kategori lewat `monthly_limit`, networth periode belum ada, transaksi `done=1` di kategori `''`/`Others`. Aturan tampil: `open_count > 0 || days_remaining <= 7` (`CLOSING_WINDOW_DAYS`). Daftar nama kategori panjang diringkas `+N lainnya`.
+- **`GET /api/closing-checklist`:** SQL tipis + reuse `getCategoryBudgetStatus()` untuk kategori lewat limit sehingga envelope-nya identik dengan guardrail form tambah transaksi (done=1, cash + credit_expense). `days_remaining` date-only (21→20 = 30 hari), 404 `no_active_period` saat belum ada periode aktif.
+- **`PeriodClosingChecklist.tsx`:** GlassCard di section Flow tepat setelah `PeriodClosingCard`. Header "Tutup Buku" + label `4 hari lagi` (amber bila ≤7 hari), subjudul jumlah hal belum beres, baris item dengan bullet amber + detail + aksi satu tap (min-h/min-w 44px). `Tinjau` untuk email mengirim event `email-review-refresh` yang membuka antrean `EmailReviewModal` tanpa reload; link lain ke `/budget`, `/networth`, `/transactions?period_id=..&paid=unpaid`, `/transactions?period_id=..&category=Others`. State "Semua beres" hijau saat bersih. Refetch via `onDataChanged`; error/404 → tidak render.
+- **Antislop:** palet existing (mint/amber/emerald/slate), `mint-700 dark:mint-400` (lolos brand-color-aa), helper `slate-500 dark:white/60`, tanpa ikon dekoratif/panah di tombol, tanpa em dash, semua aksi kontrol punya tujuan nyata, fokus keyboard `focus-visible:ring-mint-500`.
+- **Testing:** 14 test baru (`closing-checklist.test.tsx`: 8 unit murni urutan/plural/label/href, 6 komponen jsdom render/kirim event/state semua beres/show=false/404/refetch `fin-data-changed`). Suite **1077/1077 hijau** (135 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Verifikasi visual headless:** mobile 390px light + dark + desktop 1280 (cookie sesi via CDP; modal email auto-open ditutup dulu): `scrollWidth == clientWidth`, tidak ada teks terclip, kartu 358x223 (mobile) / 936x223 (desktop). Klik `Tinjau` → dialog `Konfirmasi Transaksi 1 / 1` terbuka; klik `Lihat budget` → `/budget`.
+- **Git workflow:** branch `feat/innovation-closing-checklist` → [PR #463](https://github.com/akramram/self-financial-dashboard/pull/463). `gh pr merge` diblokir kebijakan cron (butuh approval user); PR #462 (income envelope) juga masih OPEN `CLEAN`. Deploy PM2 clean rebuild sudah live dengan perubahan ini.
+
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
 ### Hasil
