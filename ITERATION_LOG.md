@@ -1,5 +1,16 @@
 # Iteration Log
 
+## 2026-12-17 — Inovasi harian: konfirmasi email selalu bisa dijangkau, tanpa pill yang menutupi konten
+
+### Hasil
+- **Gap nyata (dari catatan 2026-12-14):** pill "Konfirmasi" email mengambang di kiri-bawah selalu tampil walau antrean kosong — menutupi konten apa pun yang lewat di bawahnya saat halaman di-scroll. Saat antrean 0, tombol itu hanya membuka dialog "Tidak ada transaksi menunggu". Bonus temuan: di desktop pill duduk DI BELAKANG sidebar fixed (x 16..172 vs sidebar 0..240, z 40 < 50) — tak pernah terlihat, tak bisa diklik.
+- **`EmailReviewModal.tsx`:** pill hanya dirender saat `items.length > 0`, dan hanya di bawah breakpoint `lg` (`lg:hidden`). Di desktop antrean tetap terbuka otomatis saat load; setelah "Nanti" ada jalur sidebar/palette. `load({ forceOpen })` baru: dialog yang sengaja dibuka (event `email-review-open`) tetap di layar walau antrean kosong, jadi tombol "Sync email" manual tetap tersedia. `email-review-refresh` handler dibungkus `() => { load(); }` supaya event tidak terbaca sebagai `opts`.
+- **Tiga entry point selalu ada:** baris **"Konfirmasi email"** di footer sidebar desktop (`FintechSidebar`, ikon saja saat collapsed) dan di menu mobile (`MobileSidebar`), plus aksi **"Konfirmasi Email"** di Command Palette (⌘K) — semuanya dispatch event `email-review-open`.
+- **Antislop:** pakai token warna existing (slate-500 / dark:white/50, sama dengan baris bell di sebelahnya → kontras AA), tanpa badge dekoratif, tidak ada em dash di copy UI, label Bahasa Indonesia spesifik, semua kontrol punya aksi nyata (event → dialog), tanpa menambah dependencies.
+- **Testing:** 4 test baru — 3 di `email-review-modal.test.tsx` (pill dengan count setelah "Nanti", pill hilang saat antrean kosong, event `email-review-open` membuka dialog empty-state + tombol Sync) dan 1 di `command-palette.test.tsx` (aksi Konfirmasi Email dispatch `email-review-open`). Suite **1067/1067 hijau** (134 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Verifikasi visual headless:** sesi cookie di-inject via CDP. Mobile 390px: pill (2) 78×46 di x=16 y=702, tabs top 763.5 (tidak bertumpuk), `docOverflow:false`; klik pill → dialog "Konfirmasi Transaksi 1 / 2". Menu mobile → baris "Konfirmasi email" → dialog terbuka. Desktop 1280px: pill `display:none`, baris sidebar terlihat (12,799 216×44, bell di bawahnya utuh, tidak terpotong), ⌘K → "Konfirmasi Email" → dialog "1 / 2". Antrean email nyata tidak disentuh (2 pending tetap pending).
+- **Git workflow:** branch `feat/innovation-email-review-entrypoint` → PR → merged; deploy PM2 clean rebuild.
+
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
 ### Hasil

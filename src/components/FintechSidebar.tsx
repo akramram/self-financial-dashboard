@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, Settings,
   TrendingUp, Calendar, Shield, Wallet, CreditCard, Menu, X, Bell,
   Trophy, Flame, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank, Package,
-  Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Zap, Grid3x3, Waves, ShieldCheck, Sparkles, CircleDollarSign,
+  Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Zap, Grid3x3, Waves, ShieldCheck, Sparkles, CircleDollarSign, Mail,
 } from 'lucide-react';
 import { openAlertsDrawer } from '../lib/alertsStore';
 
@@ -236,6 +236,22 @@ export default function FintechSidebar({ balance, alerts: initialAlerts = 0 }: P
         {/* Alert bell — opens the Alerts Detail Drawer (FIN-021). KUR-117 §6:
             stays clickable at 0 alerts (reassurance + discoverability). */}
         <div className={`px-3 pt-2 pb-3 shrink-0 ${collapsed ? 'flex justify-center' : ''}`}>
+          {/* Email confirmation — the floating pill is only shown while a queued
+              card is waiting, so this is the always-there entry point. */}
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('email-review-open'))}
+            aria-label="Buka konfirmasi transaksi email"
+            title="Konfirmasi transaksi email Jenius"
+            className={`relative w-full flex items-center min-h-[44px] rounded-xl transition-colors no-underline hover:bg-slate-100 dark:hover:bg-white/5 ${
+              collapsed ? 'justify-center p-2' : 'px-3 py-2 gap-3'
+            }`}
+          >
+            <Mail className="w-5 h-5 text-slate-500 dark:text-white/50" strokeWidth={1.8} />
+            {!collapsed && (
+              <span className="text-sm text-slate-500 dark:text-white/50">Konfirmasi email</span>
+            )}
+          </button>
           <button
             type="button"
             ref={bellRef}

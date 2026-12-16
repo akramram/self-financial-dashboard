@@ -3,7 +3,7 @@ import {
   LayoutDashboard, ArrowRightLeft, PieChart, Target, Settings,
   TrendingUp, Calendar, Shield, Wallet, CreditCard, X, Bell,
   Trophy, Flame, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank,
-  Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Zap, Grid3x3, Waves, ShieldCheck, Sparkles, CircleDollarSign,
+  Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Zap, Grid3x3, Waves, ShieldCheck, Sparkles, CircleDollarSign, Mail,
 } from 'lucide-react';
 import { openAlertsDrawer } from '../lib/alertsStore';
 
@@ -256,6 +256,20 @@ export default function MobileSidebar({ balance, alerts: initialAlerts = 0 }: Pr
         {/* Alert bell — opens the Alerts Detail Drawer (FIN-021). KUR-117 §6:
             stays clickable at 0 alerts (reassurance + discoverability). */}
         <div className="px-3 pt-2 shrink-0 border-t border-slate-200 dark:border-white/[0.05]" style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}>
+          {/* Email confirmation lives here now that the floating pill only shows
+              up when there is a pending card to decide. */}
+          <button
+            type="button"
+            onClick={() => {
+              close();
+              window.dispatchEvent(new CustomEvent('email-review-open'));
+            }}
+            aria-label="Buka konfirmasi transaksi email"
+            className="relative w-full flex items-center min-h-[44px] rounded-xl px-3 py-2 gap-3 transition-colors no-underline hover:bg-slate-100 dark:hover:bg-white/5"
+          >
+            <Mail className="w-5 h-5 text-slate-500 dark:text-white/50" strokeWidth={1.8} />
+            <span className="text-sm text-slate-500 dark:text-white/50">Konfirmasi email</span>
+          </button>
           <button
             type="button"
             ref={bellRef}

@@ -4,7 +4,7 @@ import {
   TrendingUp, Calendar, Shield, Wallet, CreditCard,
   Trophy, Zap, Heart, BarChart3, FlaskConical, Briefcase, PiggyBank, Package,
   Repeat, Search, FileText, GitCompare, Activity, Layers, CalendarDays, Grid3x3, ShieldCheck, Sparkles, CircleDollarSign,
-  Plus, LogOut, Flame, Moon, ArrowUpRight, ArrowDownRight,
+  Plus, LogOut, Flame, Moon, ArrowUpRight, ArrowDownRight, Mail,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { formatIdr } from '../lib/utils';
@@ -77,6 +77,7 @@ const ALL_ITEMS: CommandItem[] = [
   // Actions
   { id: 'add-data', label: 'Add Data', description: 'Add transaction or net worth entry', shortcut: '⌘N', icon: Plus, group: 'actions', href: '/add' },
   { id: 'quick-add', label: 'Quick Add Transaction', description: 'Fast add a transaction from any page', shortcut: '⇧N', icon: Zap, group: 'actions', href: '__quick_add__' },
+  { id: 'email-review', label: 'Konfirmasi Email', description: 'Periksa transaksi email Jenius yang menunggu konfirmasi', icon: Mail, group: 'actions', href: '__email_review__' },
   { id: 'toggle-theme', label: 'Toggle Dark Mode', description: 'Switch between light and dark theme', icon: Moon, group: 'actions', href: '__toggle_theme__' },
   { id: 'logout', label: 'Log Out', description: 'End this session', icon: LogOut, group: 'actions', href: '__logout__' },
 ];
@@ -317,6 +318,12 @@ export default function CommandPalette() {
     if (item.href === '__quick_add__') {
       setOpen(false);
       window.dispatchEvent(new CustomEvent('quick-add-open'));
+      return;
+    }
+
+    if (item.href === '__email_review__') {
+      setOpen(false);
+      window.dispatchEvent(new CustomEvent('email-review-open'));
       return;
     }
 
