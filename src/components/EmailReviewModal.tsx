@@ -71,7 +71,12 @@ export default function EmailReviewModal() {
     setForm((f) => (f.category === suggestedCategory ? f : { ...f, category: suggestedCategory }));
   }, [suggestedCategory, categoryTouched]);
 
-  const load = useCallback(async () => {
+  /**
+   * `forceOpen` keeps the dialog on screen when it was opened on purpose
+   * (command palette / mobile menu) even if the queue turns out empty — the
+   * empty state carries the manual "Sync email" button.
+   */
+  const load = useCallback(async (opts?: { forceOpen?: boolean }) => {
     try {
       const res = await fetch('/api/pending-email', { headers: { accept: 'application/json' } });
       if (!res.ok) return; // not logged in / viewer → stay silent
@@ -82,7 +87,7 @@ export default function EmailReviewModal() {
       setCategories(data.categories || []);
       setItems(list);
       setIndex(0);
-      setOpen(list.length > 0);
+      setOpen(opts?.forceOpen ? true : list.length > 0);
     } catch {
       /* offline — try again next open */
     } finally {
@@ -94,10 +99,21 @@ export default function EmailReviewModal() {
     load();
   }, [load]);
 
+  // Any page can open the review dialog (command palette, mobile menu) through
+  // `email-review-open` — the queue re-reads on the way in.
+  useEffect(() => {
+    const onOpen = () => {
+      setOpen(true);
+      load({ forceOpen: true });
+    };
+    window.addEventListener('email-review-open', onOpen);
+    return () => window.removeEventListener('email-review-open', onOpen);
+  }, [load]);
+
   // "Recheck email" buttons on the dashboard / transactions pages broadcast this
   // so the queue re-reads without a full page reload.
   useEffect(() => {
-    const onRefresh = () => load();
+    const onRefresh = () => { load(); };
     window.addEventListener('email-review-refresh', onRefresh);
     return () => window.removeEventListener('email-review-refresh', onRefresh);
   }, [load]);
@@ -282,25 +298,24 @@ export default function EmailReviewModal() {
     [form.category, categories]
   );
 
-  // Floating entry point — always available once the queue is known, so a manual
-// sync is reachable even when nothing is pending. The badge only appears when
-// there is something to decide.
+  // Floating entry point — only exists while the queue has something to decide,
+  // and only below the lg breakpoint: on desktop the pill used to sit underneath
+  // the fixed sidebar (invisible, unclickable). Desktop reaches the queue from
+  // the sidebar row or the command palette instead.
   if (!open) {
-    if (!loaded) return null;
+    if (!loaded || items.length === 0) return null;
     return (
       <button
         type="button"
-        onClick={() => { setOpen(true); load(); }}
-        className="fixed left-4 bottom-24 lg:bottom-6 z-40 flex items-center gap-2 rounded-full border border-border bg-background/95 px-4 py-3 text-sm font-medium shadow-lg backdrop-blur transition hover:bg-accent dark:border-white/10 dark:bg-navy-900/95 dark:hover:bg-white/10"
+        onClick={() => { setOpen(true); load({ forceOpen: true }); }}
+        className="lg:hidden fixed left-4 bottom-24 z-40 flex items-center gap-2 rounded-full border border-border bg-background/95 px-4 py-3 text-sm font-medium shadow-lg backdrop-blur transition hover:bg-accent dark:border-white/10 dark:bg-navy-900/95 dark:hover:bg-white/10"
         aria-label={`Buka konfirmasi transaksi email (${items.length})`}
       >
         <Mail className="h-4 w-4" />
         <span className="hidden sm:inline">Konfirmasi</span>
-        {items.length > 0 && (
-          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
-            {items.length}
-          </span>
-        )}
+        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground">
+          {items.length}
+        </span>
       </button>
     );
   }

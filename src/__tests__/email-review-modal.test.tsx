@@ -63,4 +63,34 @@ describe('EmailReviewModal', () => {
       expect(select.value).toBe('Makanan');
     });
   });
+
+  it('shows the floating pill with the pending count after dismissing the dialog', async () => {
+    render(<EmailReviewModal />);
+    await screen.findByDisplayValue(MERCHANT);
+    fireEvent.click(screen.getByRole('button', { name: 'Nanti' }));
+    const pill = await screen.findByRole('button', { name: 'Buka konfirmasi transaksi email (1)' });
+    expect(pill).toHaveTextContent('1');
+  });
+
+  it('hides the floating pill when the queue is empty', async () => {
+    fetchMock.mockImplementation((url: unknown) => {
+      if (String(url).includes('/api/pending-email')) return json({ items: [], categories: [] });
+      return json({});
+    });
+    render(<EmailReviewModal />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /Buka konfirmasi transaksi email/ })).not.toBeInTheDocument();
+  });
+
+  it('opens the empty dialog on email-review-open so manual sync stays reachable', async () => {
+    fetchMock.mockImplementation((url: unknown) => {
+      if (String(url).includes('/api/pending-email')) return json({ items: [], categories: [] });
+      return json({});
+    });
+    render(<EmailReviewModal />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    window.dispatchEvent(new CustomEvent('email-review-open'));
+    expect(await screen.findByText('Tidak ada transaksi menunggu')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Sync email/i })).toBeInTheDocument();
+  });
 });

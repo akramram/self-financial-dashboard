@@ -24,7 +24,7 @@ vi.mock('lucide-react', () => {
     'TrendingUp', 'Calendar', 'Shield', 'Wallet', 'CreditCard',
     'Trophy', 'Zap', 'Heart', 'BarChart3', 'FlaskConical', 'Briefcase', 'PiggyBank', 'Package',
     'Repeat', 'Search', 'FileText', 'GitCompare', 'Activity', 'Layers', 'CalendarDays', 'Grid3x3', 'ShieldCheck', 'Sparkles', 'CircleDollarSign',
-    'Plus', 'LogOut', 'Flame', 'Moon', 'ArrowUpRight', 'ArrowDownRight',
+    'Plus', 'LogOut', 'Flame', 'Moon', 'ArrowUpRight', 'ArrowDownRight', 'Mail',
   ];
   const mock: Record<string, unknown> = { __esModule: true };
   for (const i of icons) mock[i] = stub(i);
@@ -87,6 +87,17 @@ describe('CommandPalette', () => {
     fireEvent.click(screen.getByText('Quick Add Transaction'));
     expect(spy).toHaveBeenCalledTimes(1);
     window.removeEventListener('quick-add-open', spy);
+  });
+
+  it('dispatches email-review-open when Konfirmasi Email action is clicked', async () => {
+    const spy = vi.fn();
+    window.addEventListener('email-review-open', spy);
+    render(<CommandPalette />);
+    window.dispatchEvent(new CustomEvent('cmd-palette-open'));
+    await waitFor(() => expect(screen.getByText('Konfirmasi Email')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('Konfirmasi Email'));
+    expect(spy).toHaveBeenCalledTimes(1);
+    window.removeEventListener('email-review-open', spy);
   });
 
   it('Shift+N dispatches quick-add-open without opening the palette', () => {
