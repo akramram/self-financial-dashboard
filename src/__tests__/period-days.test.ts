@@ -4,6 +4,7 @@ import {
   daysLeftLabel,
   getPeriodDayInfo,
   periodRangeFromLabel,
+  latestLiveSummary,
 } from '../lib/period-days';
 
 const d = (y: number, m: number, day: number, h = 0, min = 0) => new Date(y, m - 1, day, h, min, 0, 0);
@@ -116,5 +117,22 @@ describe('daysLeftLabel', () => {
     expect(daysLeftLabel(2)).toBe('2 days left');
     expect(daysLeftLabel(1)).toBe('1 day left');
     expect(daysLeftLabel(0)).toBe('Last day');
+  });
+});
+
+describe('latestLiveSummary — kickoff marker', () => {
+  it('skips a period row that exists before kickoff (income 0)', () => {
+    const rows = [
+      { month: 'November 2026', income: 23_000_000 },
+      { month: 'December 2026', income: 23_000_000 },
+      { month: 'January 2027', income: 0 },
+    ];
+    expect(latestLiveSummary(rows).month).toBe('December 2026');
+  });
+
+  it('picks the newest period once it is kicked off, and falls back to the last row otherwise', () => {
+    expect(latestLiveSummary([{ month: 'December 2026', income: 1 }, { month: 'January 2027', income: 2 }]).month)
+      .toBe('January 2027');
+    expect(latestLiveSummary([{ month: 'December 2026', income: 0 }]).month).toBe('December 2026');
   });
 });
