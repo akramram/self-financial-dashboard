@@ -135,3 +135,13 @@ export function daysLeftLabel(daysRemaining: number): string {
   if (daysRemaining <= 0) return 'Last day';
   return `${daysRemaining} day${daysRemaining === 1 ? '' : 's'} left`;
 }
+
+/**
+ * Newest summary that was actually kicked off (income recorded). A period row
+ * can exist before kickoff (an approved email or manual transaction creates
+ * it), and defaulting a page to that 0-income period zeroes every ratio.
+ * Falls back to the last row when no period has income.
+ */
+export function latestLiveSummary<T extends { income?: number }>(summaries: T[]): T {
+  return ([...summaries].reverse().find((s) => (s.income ?? 0) > 0) ?? summaries[summaries.length - 1]) as T;
+}

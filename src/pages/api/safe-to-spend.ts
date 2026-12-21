@@ -82,6 +82,16 @@ export const GET: APIRoute = async ({ url }) => {
     .get(period.id) as { income: number } | undefined;
   const income = incomeRow?.income ?? 0;
 
+  // No income record = this period was never kicked off (approving an email or
+  // adding a transaction can create the period row first). Serve the same
+  // 404 the pre-kickoff state uses instead of a 0-income "Hemat IDR 0/hari".
+  if (!incomeRow) {
+    return new Response(
+      JSON.stringify({ error: 'no_active_period' }),
+      { status: 404, headers: { 'Content-Type': 'application/json' } }
+    );
+  }
+
   // --- Total spent (cash out this period: cash + credit_payment) ---
   // This is exactly getMonthlySummary().outcome.total. credit_expense is NOT
   // included: it is a liability settled by next period's credit_payment.

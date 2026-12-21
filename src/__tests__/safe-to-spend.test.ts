@@ -206,6 +206,15 @@ describe('GET /api/safe-to-spend — unpaid obligations', () => {
     expect(body.daily_safe_to_spend).toBe(500_000);
   });
 
+  it('returns 404 no_active_period when the period exists but was never kicked off', async () => {
+    const p = seedWindowPeriod(); // no monthly_income row = not kicked off
+    seedTransaction(testDb.db, p.id, { type: 'credit_expense', done: 1, amount: 50_000 });
+
+    const { status, body } = await call(p.id);
+    expect(status).toBe(404);
+    expect(body.error).toBe('no_active_period');
+  });
+
   it('marks the period over when unpaid obligations exceed income', async () => {
     const p = seedWindowPeriod();
     testDb.db

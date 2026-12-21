@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db, getMonthlySummary, getNetworth } from '../../../lib/db';
+import { latestLiveSummary } from '../../../lib/period-days';
 
 interface FireParams {
   withdrawalRate: number;   // e.g., 0.04 = 4%
@@ -64,7 +65,10 @@ export const GET: APIRoute = async ({ request }) => {
     });
   }
 
-  const latestSummary = summaries[summaries.length - 1];
+  // Newest kicked-off period — a pre-kickoff row has no income yet.
+  // Newest kicked-off period — an email/manual transaction can create a period
+  // row before kickoff, and that 0-income row would skew the FIRE math.
+  const latestSummary = latestLiveSummary(summaries);
   const latestNetworth = networthRecords.length > 0 
     ? networthRecords[networthRecords.length - 1] 
     : null;
