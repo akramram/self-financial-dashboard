@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { Transaction } from '../lib/data';
 import { formatIdr } from '../lib/utils';
+import { daysLeftLabel, getPeriodDayInfo } from '../lib/period-days';
 import { Wallet, CalendarDays, TrendingDown, CheckCircle2 } from 'lucide-react';
 
 interface Props {
@@ -18,55 +19,45 @@ export function getUnpaidTotal(transactions: Transaction[]): number {
     .reduce((sum, t) => sum + t.amount, 0);
 }
 
-function getPeriodDates(activeMonth: string): { start: Date; end: Date } {
-  const parts = activeMonth.split(' ');
-  const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
-  const monthIdx = monthNames.indexOf(parts[0]);
-  const year = parseInt(parts[1] || String(new Date().getFullYear()), 10);
-
-  if (monthIdx < 0) {
-    const now = new Date();
-    return {
-      start: new Date(now.getFullYear(), now.getMonth(), 21),
-      end: new Date(now.getFullYear(), now.getMonth() + 1, 20),
-    };
-  }
-
-  const startMonth = monthIdx === 0 ? 11 : monthIdx - 1;
-  const startYear = monthIdx === 0 ? year - 1 : year;
-  const start = new Date(startYear, startMonth, 21);
-  const end = new Date(year, monthIdx, 20, 23, 59, 59, 999);
-
-  return { start, end };
+/**
+ * Canonical period spending: done cash + done credit_payment.
+ * Exactly `outcome.total` in getMonthlySummary() and `total_spent` in
+ * /api/safe-to-spend. A credit_expense is NOT cash out this period (it is
+ * settled by next period's credit_payment), so adding it here double counts
+ * and — as happened live — drove the allowance to IDR 0 while Safe to Spend
+ * still showed a healthy per-day number.
+ */
+export function getCanonicalSpent(transactions: Transaction[]): number {
+  return transactions
+    .filter(t => Boolean(t.done) && (t.type === 'cash' || t.type === 'credit_payment'))
+    .reduce((sum, t) => sum + t.amount, 0);
 }
 
 export default function DailyBudgetIndicator({ transactions, income, spent, activeMonth }: Props) {
   const data = useMemo(() => {
     if (!activeMonth || income <= 0) return null;
 
-    const { end } = getPeriodDates(activeMonth);
+    // Shared day math (lib/period-days.ts) — identical to /api/safe-to-spend:
+    // date-only, inclusive, daysRemaining excludes today (0 on the last day).
+    const dayInfo = getPeriodDayInfo(activeMonth);
+    const { end } = dayInfo.range;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
     // If period is over, no daily budget to show
     if (today > end) return null;
 
-    // Days remaining (including today)
-    const daysRemaining = Math.max(1, Math.ceil((end.getTime() - today.getTime()) / 86400000) + 1);
+    const daysRemaining = dayInfo.daysRemaining;
 
     // Remaining budget after done spending AND unpaid obligations in the same period
-    // If spent prop is passed, use it; otherwise compute from done transactions (cash + credit_payment + credit_expense)
-    const doneSpent = spent !== undefined
-      ? spent
-      : transactions.filter(t => Boolean(t.done)).reduce((sum, t) => sum + t.amount, 0);
+    // If spent prop is passed, use it; otherwise compute the canonical envelope
+    // from done transactions (cash + credit_payment).
+    const doneSpent = spent !== undefined ? spent : getCanonicalSpent(transactions);
     const unpaidTotal = getUnpaidTotal(transactions);
     const remaining = Math.max(0, income - doneSpent - unpaidTotal);
 
-    // Daily allowance = remaining / days remaining
-    const dailyAllowance = Math.round(remaining / daysRemaining);
+    // Daily allowance = remaining / days left (last day: whole remainder is today's)
+    const dailyAllowance = Math.round(remaining / Math.max(1, daysRemaining));
 
     // Calculate spent today from transactions
     // Use LOCAL date (not toISOString which shifts to UTC) so WIB users get their local "today"
@@ -151,7 +142,7 @@ export default function DailyBudgetIndicator({ transactions, income, spent, acti
                 {formatIdr(dailyAllowance)}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-white/50 mt-1">
-                {daysRemaining} day{daysRemaining !== 1 ? 's' : ''} left • {formatIdr(remaining)} remaining
+                {daysLeftLabel(daysRemaining)} • {formatIdr(remaining)} remaining
               </p>
               {unpaidTotal > 0 && (
                 <p className="text-[11px] text-slate-500 dark:text-white/50">

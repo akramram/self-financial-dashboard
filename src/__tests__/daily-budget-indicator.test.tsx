@@ -9,8 +9,11 @@ vi.mock('../lib/utils', () => ({
   getActivePeriod: () => ({ month: 'September', year: 2026 }),
 }));
 
-// Local-date helpers must run against a fixed "today": Sept 20 2026 (last day of "September 2026" period)
-const FAKE_TODAY = new Date(2026, 8, 20, 10, 0, 0); // month 8 = September (0-indexed)
+// Local-date helpers must run against a fixed "today".
+// Sept 10 2026 inside the "September 2026" period (21 Aug → 20 Sep = 31 days):
+//   days_elapsed = 21, days_remaining = 10  (canonical date-only math, same as
+//   /api/safe-to-spend — 2026-12-18 the card read "4 days left" and IDR 0).
+const FAKE_TODAY = new Date(2026, 8, 10, 10, 0, 0); // month 8 = September (0-indexed)
 const RealDate = Date;
 class FakeDate extends RealDate {
   constructor(...args: [] | [number] | [number, number, number, number?, number?, number?, number?] | [string]) {
@@ -21,7 +24,7 @@ class FakeDate extends RealDate {
 }
 vi.stubGlobal('Date', FakeDate);
 
-import DailyBudgetIndicator from '../components/DailyBudgetIndicator';
+import DailyBudgetIndicator, { getCanonicalSpent } from '../components/DailyBudgetIndicator';
 import type { Transaction } from '../lib/data';
 
 const mk = (id: number, created_time: string, amount: number, done = true, type: Transaction['type'] = 'cash'): Transaction => ({
@@ -65,9 +68,23 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     expect(bars.length).toBe(7);
   });
 
+  it('reports the canonical day count (10 days left in a 31-day Sept-2026 period)', () => {
+    render(
+      <DailyBudgetIndicator
+        transactions={[mk(1, day(0), 50000)]}
+        income={1000000}
+        spent={0}
+        activeMonth="September 2026"
+      />
+    );
+    expect(screen.getByText('10 days left • IDR 1.000.000 remaining')).toBeInTheDocument();
+    // 1.000.000 / 10 days
+    expect(screen.getAllByText('IDR 100.000').length).toBeGreaterThan(0);
+  });
+
   it('aggregates spend per local day and colors over-allowance bars red', () => {
-    // allowance = remaining/daysRemaining: income 1M, spent 300k, daysRemaining 1 → 700k
-    // day -2 (Sept 18): 800k total (two txs) → over → red
+    // allowance = remaining/daysRemaining: income 1M, spent 300k, 10 days left → 70k
+    // day -2 (Sept 8): 800k total (two txs) → over → red
     const txs = [
       mk(1, day(-2), 500000),
       mk(2, day(-2, 9), 300000),
@@ -81,7 +98,7 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
         activeMonth="September 2026"
       />
     );
-    const overBar = document.querySelector('[title^="2026-09-18"]');
+    const overBar = document.querySelector('[title^="2026-09-08"]');
     expect(overBar).not.toBeNull();
     const style = overBar!.firstElementChild!.getAttribute('style') || '';
     expect(style.includes('rgb(239, 68, 68)') || style.includes('#ef4444')).toBe(true);
@@ -96,7 +113,7 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     const { rerender } = render(
       <DailyBudgetIndicator transactions={txs} income={1000000} spent={100000} activeMonth="September 2026" />
     );
-    const bar = document.querySelector('[title^="2026-09-16"]');
+    const bar = document.querySelector('[title^="2026-09-06"]');
     expect(bar).not.toBeNull();
     expect(bar!.getAttribute('title')).toContain('50.000');
 
@@ -108,9 +125,8 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
   });
 
   it('subtracts unpaid obligations (cash + credit_payment) from the daily allowance', () => {
-    // income 1M, done spent 300k, unpaid 200k cash + 100k credit_payment in period
-    // → remaining 400k; daysRemaining 2 (component counts end-of-day 23:59:59.999) → allowance 200k
-    // (pre-fix: remaining 700k → 350k)
+    // income 1M, done spent 300k, unpaid 200k cash + 100k credit_payment
+    // → remaining 400k / 10 days left = 40k
     const txs = [
       mk(1, day(0), 300000),                             // done today → spent
       mk(2, day(1), 200000, false),                      // unpaid cash (tomorrow, same period)
@@ -120,7 +136,7 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     render(
       <DailyBudgetIndicator transactions={txs} income={1000000} spent={300000} activeMonth="September 2026" />
     );
-    expect(screen.getAllByText('IDR 200.000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('IDR 40.000').length).toBeGreaterThan(0);
   });
 
   it('does not double-count unpaid in today burn bars (allowance hit instead)', () => {
@@ -129,12 +145,12 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     render(
       <DailyBudgetIndicator transactions={txs} income={1000000} spent={300000} activeMonth="September 2026" />
     );
-    const todayBar = document.querySelector(`[title^="2026-09-20"]`);
+    const todayBar = document.querySelector(`[title^="2026-09-10"]`);
     expect(todayBar!.getAttribute('title')).toContain('300.000');
   });
 
   it('shows "− X unpaid" note when unpaid obligations exist', () => {
-    // income 1M, spent 300k, unpaid 100k cash + 50k credit_payment → remaining 550k, 1 day left
+    // income 1M, spent 300k, unpaid 100k cash + 50k credit_payment → remaining 550k / 10 = 55k
     const txs = [
       mk(1, day(0), 300000),
       mk(2, day(0, 9), 100000, false),
@@ -144,8 +160,7 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
       <DailyBudgetIndicator transactions={txs} income={1000000} spent={300000} activeMonth="September 2026" />
     );
     expect(screen.getByText((_, el) => el?.textContent === '− IDR 150.000 unpaid')).toBeInTheDocument();
-    // allowance reflects the deduction: 550k remaining / 2 days (component counts end-of-day) = 275k
-    expect(screen.getAllByText('IDR 275.000').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('IDR 55.000').length).toBeGreaterThan(0);
   });
 
   it('hides the unpaid note when there are no unpaid obligations', () => {
@@ -156,9 +171,9 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     expect(screen.queryByText((_, el) => el?.textContent?.endsWith('unpaid') ?? false)).toBeNull();
   });
 
-  it('computes period spending from transactions including credit_expense when spent prop is omitted', () => {
-    // income 1M, done txs: 200k cash + 200k credit_expense = 400k spent
-    // daysRemaining 2 → remaining 600k → allowance 300k
+  it('uses the canonical envelope when the spent prop is omitted (credit_expense is NOT cash out)', () => {
+    // income 1M, done txs: 200k cash + 200k credit_expense.
+    // Canonical spent = 200k (credit expense settles next period) → remaining 800k / 10 = 80k.
     const txs = [
       mk(1, day(-1), 200000, true, 'cash'),
       mk(2, day(0), 200000, true, 'credit_expense'),
@@ -166,8 +181,24 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
     render(
       <DailyBudgetIndicator transactions={txs} income={1000000} activeMonth="September 2026" />
     );
+    expect(screen.getAllByText('IDR 80.000').length).toBeGreaterThan(0);
+    expect(screen.getByText('10 days left • IDR 800.000 remaining')).toBeInTheDocument();
+  });
+
+  it('never drives the allowance to IDR 0 because of credit_expense double counting', () => {
+    // Live December 2026 shape: income 23M, done cash+credit_payment 20.0M,
+    // done credit_expense 11.8M. Canonical remaining = 23M − 20.03M = 2.97M,
+    // NOT max(0, 23M − 31.8M) = 0. Allowance stays positive.
+    const txs = [
+      mk(1, day(-1), 20_000_000, true, 'credit_payment'),
+      mk(2, day(-1), 11_800_000, true, 'credit_expense'),
+    ];
+    render(
+      <DailyBudgetIndicator transactions={txs} income={23_000_000} activeMonth="September 2026" />
+    );
+    expect(screen.queryByText(/^IDR 0$/)).toBeNull();
+    expect(screen.getByText('10 days left • IDR 3.000.000 remaining')).toBeInTheDocument();
     expect(screen.getAllByText('IDR 300.000').length).toBeGreaterThan(0);
-    expect(screen.getByText('2 days left • IDR 600.000 remaining')).toBeInTheDocument();
   });
 
   it('unpaid credit_expense alone does not trigger the unpaid note', () => {
@@ -176,5 +207,17 @@ describe('DailyBudgetIndicator — 7-day burn bars', () => {
       <DailyBudgetIndicator transactions={txs} income={1000000} spent={300000} activeMonth="September 2026" />
     );
     expect(screen.queryByText((_, el) => el?.textContent?.endsWith('unpaid') ?? false)).toBeNull();
+  });
+});
+
+describe('getCanonicalSpent', () => {
+  it('sums done cash + credit_payment and ignores credit_expense + unpaid rows', () => {
+    const txs = [
+      mk(1, day(-1), 100000, true, 'cash'),
+      mk(2, day(-1), 250000, true, 'credit_payment'),
+      mk(3, day(-1), 999999, true, 'credit_expense'),
+      mk(4, day(-1), 888888, false, 'cash'),
+    ];
+    expect(getCanonicalSpent(txs)).toBe(350000);
   });
 });

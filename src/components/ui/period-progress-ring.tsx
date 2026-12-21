@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { Clock, AlertTriangle, TrendingUp } from 'lucide-react';
+import { Clock } from 'lucide-react';
+import { daysLeftLabel, getPeriodDayInfo } from '../../lib/period-days';
 
 interface PeriodProgressRingProps {
   /** Month label from periods table, e.g. "August 2026" */
@@ -17,54 +18,26 @@ interface PeriodInfo {
   label: string;
 }
 
+// Day math lives in lib/period-days.ts (shared with /api/safe-to-spend,
+// SpendingPulse and Today's Budget) so every card on the dashboard reports
+// the same "Day N of M" and the same days-left figure.
 function getPeriodInfo(activeMonth?: string): PeriodInfo {
-  const now = new Date();
-  const today = now.getDate();
-
-  // Try to compute from the month label
-  let start: Date;
-  let end: Date;
-
-  if (activeMonth) {
-    const parts = activeMonth.split(' ');
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December',
-    ];
-    const monthIdx = monthNames.indexOf(parts[0]);
-    const year = parseInt(parts[1] || String(now.getFullYear()), 10);
-
-    if (monthIdx >= 0) {
-      // Period starts on 21st of previous month, ends on 20th of named month
-      const startMonth = monthIdx === 0 ? 11 : monthIdx - 1;
-      const startYear = monthIdx === 0 ? year - 1 : year;
-      start = new Date(startYear, startMonth, 21);
-      end = new Date(year, monthIdx, 20, 23, 59, 59);
-    } else {
-      // Fallback: current salary period
-      start = new Date(now.getFullYear(), now.getMonth(), today >= 21 ? now.getMonth() : now.getMonth() - 1, 21);
-      end = new Date(now.getFullYear(), today >= 21 ? now.getMonth() + 1 : now.getMonth(), 20, 23, 59, 59);
-    }
-  } else {
-    // Fallback: current salary period
-    start = new Date(now.getFullYear(), now.getMonth(), today >= 21 ? now.getMonth() : now.getMonth() - 1, 21);
-    end = new Date(now.getFullYear(), today >= 21 ? now.getMonth() + 1 : now.getMonth(), 20, 23, 59, 59);
-  }
-
-  const msPerDay = 86400000;
-  const daysTotal = Math.max(1, Math.round((end.getTime() - start.getTime()) / msPerDay));
-  const daysElapsed = Math.max(0, Math.min(daysTotal, Math.round((now.getTime() - start.getTime()) / msPerDay)));
-  const daysRemaining = Math.max(0, daysTotal - daysElapsed);
-  const pctElapsed = Math.min(100, Math.round((daysElapsed / daysTotal) * 100));
+  const { daysElapsed, daysTotal, daysRemaining, pctElapsed: rawPct } = getPeriodDayInfo(activeMonth);
+  const pctElapsed = Math.min(100, Math.round(rawPct));
 
   let status: 'early' | 'mid' | 'late';
   if (pctElapsed < 50) status = 'early';
   else if (pctElapsed < 80) status = 'mid';
   else status = 'late';
 
-  const label = `${daysRemaining} day${daysRemaining !== 1 ? 's' : ''} left`;
-
-  return { daysElapsed, daysTotal, daysRemaining, pctElapsed, status, label };
+  return {
+    daysElapsed,
+    daysTotal,
+    daysRemaining,
+    pctElapsed,
+    status,
+    label: daysLeftLabel(daysRemaining),
+  };
 }
 
 /**

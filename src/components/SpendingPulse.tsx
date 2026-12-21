@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { MonthlySummary, Transaction } from '../lib/data';
 import { formatIdr } from '../lib/utils';
+import { computePeriodDayInfo, periodRangeFromLabel } from '../lib/period-days';
 import { Activity, Clock, TrendingDown, TrendingUp, Gauge, CreditCard } from 'lucide-react';
 
 interface Props {
@@ -25,38 +26,6 @@ interface PulseData {
   credit: number;
 }
 
-function getPeriodDates(activeMonth: string): { start: Date; end: Date } {
-  // Period is named after the month it ends in.
-  // It starts on the 21st of the PREVIOUS month and ends on the 20th of the named month.
-  const parts = activeMonth.split(' ');
-  const monthNames = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ];
-  const monthIdx = monthNames.indexOf(parts[0]);
-  const year = parseInt(parts[1] || String(new Date().getFullYear()), 10);
-
-  if (monthIdx < 0) {
-    // Fallback
-    const now = new Date();
-    return {
-      start: new Date(now.getFullYear(), now.getMonth(), 21),
-      end: new Date(now.getFullYear(), now.getMonth() + 1, 20),
-    };
-  }
-
-  // Start: 21st of previous month
-  const startMonth = monthIdx === 0 ? 11 : monthIdx - 1;
-  const startYear = monthIdx === 0 ? year - 1 : year;
-  const start = new Date(startYear, startMonth, 21);
-
-  // End: 20th of named month, at midnight. Using 23:59:59 here rounds the
-  // duration up and reports a 30-day cycle as "31 days" (Day 20 of 31).
-  const end = new Date(year, monthIdx, 20);
-
-  return { start, end };
-}
-
 function parseCreatedTime(tx: Transaction): Date {
   if (tx.created_time) {
     const d = new Date(tx.created_time);
@@ -73,22 +42,20 @@ export default function SpendingPulse({ summaries, activeMonth, transactions }: 
     const income = summary.income ?? 0;
     if (income <= 0) return null;
 
-    const { start, end } = getPeriodDates(activeMonth);
+    const { start, end } = periodRangeFromLabel(activeMonth);
     const now = new Date();
     const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
     // Clamp to period boundaries (date-only so day 1 is the start date)
     const effectiveNow = todayMidnight < start ? start : todayMidnight > end ? end : todayMidnight;
 
-    const dayMs = 1000 * 60 * 60 * 24;
-    const daysTotal = Math.max(1, Math.round((end.getTime() - start.getTime()) / dayMs) + 1);
-    const daysElapsed = Math.min(
-      daysTotal,
-      Math.max(1, Math.round((effectiveNow.getTime() - start.getTime()) / dayMs) + 1)
-    );
-    const daysRemaining = Math.max(0, daysTotal - daysElapsed);
+    // Shared day math (lib/period-days.ts) — same numbers as Safe to Spend,
+    // the hero ring and Today's Budget. The clamp above only affects the
+    // transaction cutoff; the day counts always come from the real clock so a
+    // past/future period reads Day 1 or Day N of N, not a negative.
+    const { daysTotal, daysElapsed, daysRemaining, pctElapsed: pctTimeElapsed } =
+      computePeriodDayInfo(start, end, now);
 
-    const pctTimeElapsed = Math.min(100, (daysElapsed / daysTotal) * 100);
     const dailyBudget = income / daysTotal;
     const expectedSpend = dailyBudget * daysElapsed;
 

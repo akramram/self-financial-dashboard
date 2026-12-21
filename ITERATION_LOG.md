@@ -1,5 +1,18 @@
 # Iteration Log
 
+## 2026-12-21 — Inovasi harian: satu sumber kebenaran untuk hitungan hari periode
+
+### Hasil
+- **Gap nyata (trust):** lima kartu di dashboard menghitung "Day N of M" dan "X days left" dengan empat implementasi berbeda. Hero ring membulatkan timestamp yang masih membawa jam (sebelum tengah hari sudah "Day 27 of 30"), Today's Budget memakai `ceil(end 23:59:59 − today) + 1` (menghitung hari ini dua kali, "4 days left" saat API bilang 2), dan Today's Budget menghitung spent dengan envelope lain (cash + credit_expense + credit_payment) sehingga allowance bisa jatuh ke "IDR 0" padahal Safe to Spend menampilkan angka sehat.
+- **`src/lib/period-days.ts` (baru, client-safe):** `periodRangeFromLabel()`, `computePeriodDayInfo()`, `getPeriodDayInfo()`, `daysLeftLabel()`. Aturan terkunci: date-only (midnight lokal), inklusif (21→20 = 30 atau 31 hari), `daysElapsed` menghitung hari ini, `daysRemaining` = hari SETELAH hari ini (0 di hari terakhir).
+- **Dipakai bersama:** `PeriodProgressRing` (hero ring), `SpendingPulse` (Time Elapsed), `DailyBudgetIndicator` (Today's Budget), `/api/safe-to-spend`, dan `getCategoryBudgetStatus()` di `db.ts`. Salinan lokal `getPeriodDates()` dihapus semua.
+- **Envelope spent diseragamkan:** `DailyBudgetIndicator.getCanonicalSpent()` = done cash + done credit_payment, sama dengan `outcome.total` dashboard dan `total_spent` Safe to Spend. Dashboard kini mengoper `activePeriodSpent` (difilter `period_id` periode aktif, bukan filter feed).
+- **Bonus test guard rollover:** `category-budget-status.test.ts` gagal setiap tanggal 21 sebelum kickoff (periode baru belum ada → payload `{period_id: 0, categories: []}`). Test kini menyatakan kontrak itu, bukan hardcode "harus ada isi".
+- **Testing:** `period-days.test.ts` (15 test: rentang label, rollover Jan 2027, invariant jam, hari pertama/terakhir, clamp, 31 hari), `period-progress-ring.test.tsx` (4 test: Day 28 of 30 pada 03:00 dan 23:59, "Last day", fallback), `daily-budget-indicator.test.tsx` diperbarui ke 10 Sep (periode 31 hari). Suite **1084/1084 hijau** (136 file), `tsc --noEmit` 0 error, `npm run build` Complete.
+- **Verifikasi live (21 Des, hari rollover):** `/api/safe-to-spend?period_id=46` → `days_elapsed 30`, `days_total 30`, `days_remaining 0`, `time_elapsed_pct 100`. DOM dashboard (light + dark, 390px): hero ring dan Spending Pulse sama-sama "Day 30 of 30", label "Last day", `docOverflow:false` di kedua tema. Sesi verifikasi dihapus, DB bersih. Vision API tidak tersedia (kredensial provider habis), jadi pemeriksaan visual berbasis pengukuran DOM.
+- **Catatan backlog:** tiga PR lama masih OPEN dan belum terverifikasi: #462 (envelope income vs total limit), #463 (kartu Tutup Buku), #464 (pill konfirmasi email). Tidak ada CI checks di repo; butuh keputusan merge atau rebase manual.
+- **Git workflow:** branch `fix/innovation-period-day-coherence` → PR → merged; deploy PM2 clean rebuild.
+
 ## 2026-12-14 — Inovasi harian: guardrail limit kategori di form tambah transaksi
 
 ### Hasil
