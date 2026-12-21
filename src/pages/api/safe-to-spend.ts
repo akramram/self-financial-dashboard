@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { db } from '../../lib/db';
+import { computePeriodDayInfo } from '../../lib/period-days';
 
 /**
  * GET /api/safe-to-spend?period_id=36
@@ -119,30 +120,19 @@ export const GET: APIRoute = async ({ url }) => {
     .get(period.id) as { total: number };
   const unpaidObligations = unpaidRow.total;
 
-  // --- Period days computation (date-only, mirrors budget-pace) ---
+  // --- Period days computation (date-only, shared with the client) ---
   // Using T23:59:59 for the end date rounds the duration up and inflates both
   // days_total and days_elapsed by one (31/20 instead of 30/19 for a 21st→20th
   // period). Normalise both ends to midnight so day 1 is the start date.
+  // The math itself lives in src/lib/period-days.ts so the hero ring, Spending
+  // Pulse and Today's Budget cards print the exact same numbers as this API.
   const startDate = new Date(period.start_date + 'T00:00:00');
   const endDate = new Date(period.end_date + 'T00:00:00');
   const now = new Date();
   const todayStart = new Date(now);
   todayStart.setHours(0, 0, 0, 0);
 
-  const msPerDay = 1000 * 60 * 60 * 24;
-  const daysTotal = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / msPerDay) + 1);
-  let daysElapsed: number;
-  if (todayStart.getTime() >= endDate.getTime()) {
-    daysElapsed = daysTotal;
-  } else if (todayStart.getTime() >= startDate.getTime()) {
-    daysElapsed = Math.min(
-      daysTotal,
-      Math.max(0, Math.round((todayStart.getTime() - startDate.getTime()) / msPerDay) + 1)
-    );
-  } else {
-    daysElapsed = 0;
-  }
-  const daysRemaining = Math.max(0, daysTotal - daysElapsed);
+  const { daysTotal, daysElapsed, daysRemaining, pctElapsed } = computePeriodDayInfo(startDate, endDate, now);
 
   // --- Core computation ---
   const remainingBudget = income - totalSpent - unpaidObligations;
@@ -166,7 +156,7 @@ export const GET: APIRoute = async ({ url }) => {
   const leftToday = dailySafeToSpend - spentToday;
 
   // --- 7-day average ---
-  const sevenDaysAgo = new Date(now.getTime() - 7 * msPerDay);
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000);
   const sevenDaysStr = sevenDaysAgo.toISOString().slice(0, 10);
   const avg7dRow = db
     .prepare(
@@ -186,8 +176,6 @@ export const GET: APIRoute = async ({ url }) => {
     status = 'tight';
   }
 
-  const timeElapsedPct = (daysElapsed / daysTotal) * 100;
-
   const result: SafeToSpendResponse = {
     period_id: period.id,
     period_label: period.month,
@@ -206,7 +194,7 @@ export const GET: APIRoute = async ({ url }) => {
     left_today: Math.round(leftToday),
     avg_7d: Math.round(avg7d),
     status,
-    time_elapsed_pct: Math.round(timeElapsedPct * 10) / 10,
+    time_elapsed_pct: Math.round(pctElapsed * 10) / 10,
   };
 
   return new Response(JSON.stringify(result), {

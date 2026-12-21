@@ -10,6 +10,13 @@ describe('getCategoryBudgetStatus — lean limit vs spend payload', () => {
   const status = getCategoryBudgetStatus();
 
   it('only lists categories that actually carry a limit', () => {
+    // On the 21st (period rollover) the new period row may not exist yet — no
+    // kickoff run — so the payload is legitimately empty. Once a period exists,
+    // every listed row must carry a positive limit.
+    if (status.period_id === 0) {
+      expect(status.categories).toEqual([]);
+      return;
+    }
     expect(status.categories.length).toBeGreaterThan(0);
     for (const c of status.categories) expect(c.limit).toBeGreaterThan(0);
   });

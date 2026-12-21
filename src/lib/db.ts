@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 import path from 'path';
+import { computePeriodDayInfo } from './period-days';
 
 const DB_PATH = path.resolve('./data/financial.db');
 
@@ -3849,15 +3850,7 @@ export function getCategoryBudgetStatus(periodId?: number): CategoryBudgetStatus
 
   const startDate = new Date(period.start_date + 'T00:00:00');
   const endDate = new Date(period.end_date + 'T00:00:00');
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const msPerDay = 86_400_000;
-  const daysTotal = Math.max(1, Math.round((endDate.getTime() - startDate.getTime()) / msPerDay) + 1);
-  let daysElapsed = 0;
-  if (today.getTime() >= endDate.getTime()) daysElapsed = daysTotal;
-  else if (today.getTime() >= startDate.getTime()) {
-    daysElapsed = Math.min(daysTotal, Math.round((today.getTime() - startDate.getTime()) / msPerDay) + 1);
-  }
+  const { daysRemaining } = computePeriodDayInfo(startDate, endDate);
 
   const limitRows = db.prepare('SELECT name, monthly_limit FROM categories WHERE monthly_limit > 0').all() as any[];
   // Aggregate case-insensitively so 'Istri' and 'istri' cannot split one limit.
@@ -3882,7 +3875,7 @@ export function getCategoryBudgetStatus(periodId?: number): CategoryBudgetStatus
   return {
     period_id: period.id,
     period_label: period.month,
-    days_remaining: Math.max(0, daysTotal - daysElapsed),
+    days_remaining: daysRemaining,
     categories: Array.from(byKey.entries()).map(([key, v]) => ({
       category: v.category,
       limit: v.limit,
