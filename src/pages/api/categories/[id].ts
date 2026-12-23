@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { parseJsonBody, jsonError } from '../../../lib/http';
 import { updateCategory, deleteCategory, getCategoryById, getCategoryByName } from '../../../lib/db';
+import { normalizeBucket503020 } from '../../../lib/cashflow-analytics';
 
 export const GET: APIRoute = async ({ params }) => {
   const id = Number(params.id);
@@ -28,6 +29,7 @@ export const PUT: APIRoute = async ({ params, request }) => {
   if (body.name !== undefined) update.name = body.name.trim();
   if (body.color !== undefined) update.color = body.color;
   if (body.monthly_limit !== undefined) update.monthly_limit = Number(body.monthly_limit);
+  if (body.bucket !== undefined) update.bucket = normalizeBucket503020(body.bucket) || '';
   updateCategory(id, update);
   return new Response(JSON.stringify({ success: true }), { headers: { 'Content-Type': 'application/json' } });
 };

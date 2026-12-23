@@ -99,10 +99,18 @@ export default function CashFlowWaterfall({ summaries, categories }: Props) {
     return summaries.find((s) => s.month === selectedMonth);
   }, [summaries, selectedMonth]);
 
-  // 50/30/20 allocation for selected month
+  // 50/30/20 allocation for selected month — pakai bucket manual dari Settings bila ada
+  const bucketMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of categories) {
+      if (c.bucket) map[c.name.trim().toLowerCase()] = c.bucket;
+    }
+    return map;
+  }, [categories]);
+
   const allocation = useMemo(() => {
-    return compute503020Allocation(summary);
-  }, [summary]);
+    return compute503020Allocation(summary, bucketMap);
+  }, [summary, bucketMap]);
 
   // Multi-period cashflow data and metrics
   const multiPeriods = useMemo(() => {
@@ -547,7 +555,18 @@ export default function CashFlowWaterfall({ summaries, categories }: Props) {
                       Formula keuangan sehat: 50% Kebutuhan (Needs), 30% Keinginan (Wants), 20% Tabungan dan Investasi (Savings).
                     </p>
                   </div>
+                  <a
+                    href="/settings#categories"
+                    className="text-xs font-semibold text-mint-700 dark:text-mint-400 hover:underline shrink-0"
+                  >
+                    Atur klasifikasi kategori
+                  </a>
                 </div>
+                {allocation.manualCount > 0 && (
+                  <p className="text-[11px] text-muted-foreground -mt-2 mb-3">
+                    {allocation.manualCount} kategori pakai klasifikasi manual dari Settings; sisanya ditebak dari nama.
+                  </p>
+                )}
 
                 {/* 3 Buckets Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">

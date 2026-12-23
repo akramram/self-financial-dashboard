@@ -145,6 +145,7 @@ export function initSchema() {
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN end_date TEXT'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN goal_id INTEGER REFERENCES goals(id)'); } catch (_) { /* already exists */ }
+  try { db.exec(`ALTER TABLE categories ADD COLUMN bucket TEXT DEFAULT ''`); } catch (_) { /* already exists */ }
 
   // Goal contribution ledger: one row per (goal, recurring, period) — idempotent kickoff
   db.exec(`
@@ -835,20 +836,21 @@ export function ensureCategory(name: string): number | null {
   return result.lastInsertRowid as number;
 }
 
-export function insertCategory(cat: { name: string; color: string; monthly_limit?: number }) {
+export function insertCategory(cat: { name: string; color: string; monthly_limit?: number; bucket?: string }) {
   const stmt = db.prepare(`
-    INSERT INTO categories (name, color, monthly_limit)
-    VALUES (@name, @color, @monthly_limit)
+    INSERT INTO categories (name, color, monthly_limit, bucket)
+    VALUES (@name, @color, @monthly_limit, @bucket)
   `);
   const result = stmt.run({
     name: cat.name,
     color: cat.color,
     monthly_limit: cat.monthly_limit ?? 0,
+    bucket: cat.bucket ?? '',
   });
   return result.lastInsertRowid as number;
 }
 
-export function updateCategory(id: number, cat: Partial<{ name: string; color: string; monthly_limit: number }>) {
+export function updateCategory(id: number, cat: Partial<{ name: string; color: string; monthly_limit: number; bucket: string }>) {
   const fields = Object.keys(cat).filter((k) => k !== 'id');
   if (fields.length === 0) return;
   const setClause = fields.map((f) => `${f} = @${f}`).join(', ');

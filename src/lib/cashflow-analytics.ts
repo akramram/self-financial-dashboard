@@ -17,6 +17,8 @@ export interface Allocation503020Result {
     savings: 'good' | 'warning' | 'critical';
   };
   recommendation: string;
+  /** Akan dari kategori yang diklasifikasi manual di Settings (bukan tebakan nama). */
+  manualCount: number;
 }
 
 export interface CashflowPeriodData {
@@ -76,7 +78,15 @@ export function classifyCategory503020(category: string): AllocationBucket {
   return 'needs';
 }
 
-export function compute503020Allocation(summary: MonthlySummary | null | undefined): Allocation503020Result {
+export function normalizeBucket503020(value: unknown): AllocationBucket | null {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return v === 'needs' || v === 'wants' || v === 'savings' ? v : null;
+}
+
+export function compute503020Allocation(
+  summary: MonthlySummary | null | undefined,
+  bucketMap?: Record<string, string | null | undefined>
+): Allocation503020Result {
   if (!summary) {
     return {
       needsAmount: 0,
@@ -89,6 +99,7 @@ export function compute503020Allocation(summary: MonthlySummary | null | undefin
       savingsPct: 0,
       status: { needs: 'good', wants: 'good', savings: 'good' },
       recommendation: 'Belum ada data transaksi untuk dianalisis.',
+      manualCount: 0,
     };
   }
 
@@ -97,9 +108,17 @@ export function compute503020Allocation(summary: MonthlySummary | null | undefin
   let needsAmount = 0;
   let wantsAmount = 0;
   let investFromSpend = 0;
+  let manualCount = 0;
+  const manual = new Map<string, AllocationBucket>();
+  for (const [k, v] of Object.entries(bucketMap || {})) {
+    const b = normalizeBucket503020(v);
+    if (b) manual.set(k.trim().toLowerCase(), b);
+  }
 
   for (const [catName, amount] of Object.entries(cats)) {
-    const bucket = classifyCategory503020(catName);
+    const override = manual.get((catName || '').trim().toLowerCase());
+    const bucket = override || classifyCategory503020(catName);
+    if (override) manualCount++;
     if (bucket === 'savings') {
       investFromSpend += amount;
     } else if (bucket === 'wants') {
@@ -143,6 +162,7 @@ export function compute503020Allocation(summary: MonthlySummary | null | undefin
     savingsPct,
     status,
     recommendation,
+    manualCount,
   };
 }
 

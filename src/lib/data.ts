@@ -57,6 +57,8 @@ export interface Category {
   name: string;
   color: string;
   monthly_limit: number;
+  /** 50/30/20 bucket manual: '', 'needs', 'wants', 'savings'. Kosong = tebak dari nama. */
+  bucket?: string;
   created_at: string;
 }
 
