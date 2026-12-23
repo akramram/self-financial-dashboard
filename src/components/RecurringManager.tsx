@@ -4,6 +4,7 @@ import type { RecurringTransaction } from '../lib/data';
 import { fetchRecurringTransactions, createRecurringTransaction, updateRecurringTransactionApi, deleteRecurringTransactionApi } from '../lib/api';
 import { formatIdr, getActivePeriodMonth } from '../lib/utils';
 import InstallmentCommitmentPanel from './InstallmentCommitmentPanel';
+import RecurringPriceDriftPanel from './RecurringPriceDriftPanel';
 import { useConfirm } from './ConfirmDialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -331,6 +332,7 @@ export default function RecurringManager() {
       </div>
 
       <InstallmentCommitmentPanel recurring={recurring} currentPeriodMonth={getActivePeriodMonth()} />
+      <RecurringPriceDriftPanel />
 
       <div className="glass-card p-5">
         {/* Header & Add Button */}
