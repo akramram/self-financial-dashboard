@@ -445,7 +445,7 @@ describe('API — POST /api/categories', () => {
     expect(res.status).toBe(201);
     const body = await parseJson(res);
     expect(body.id).toBe(1);
-    expect(mockInsertCategory).toHaveBeenCalledWith({ name: 'Food', color: '#ef4444', monthly_limit: 500000 });
+    expect(mockInsertCategory).toHaveBeenCalledWith({ name: 'Food', color: '#ef4444', monthly_limit: 500000, bucket: '' });
   });
 
   it('returns 400 for missing name', async () => {

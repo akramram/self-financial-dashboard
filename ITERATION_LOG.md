@@ -1,5 +1,16 @@
 # Iteration Log
 
+## 2026-12-24 — Inovasi harian: klasifikasi 50/30/20 manual per kategori
+
+### Hasil
+- **Gap nyata:** kartu 50/30/20 di `/cashflow` menebak bucket tiap kategori dari namanya (`classifyCategory503020`). "Kopi" jatuh ke Needs, "Belanja" ke Wants, kategori baru yang namanya tidak cocok selalu dianggap kebutuhan. Tidak ada cara user mengoreksi.
+- **Kolom `categories.bucket`** (migrasi idempoten `ALTER TABLE ... ADD COLUMN bucket TEXT DEFAULT ''`): nilai `needs` / `wants` / `savings`; kosong = tetap auto-tebak dari nama (perilaku lama).
+- **API:** `POST /api/categories` dan `PUT /api/categories/[id]` menerima `bucket`, dinormalisasi lewat `normalizeBucket503020()` (nilai asing → kosong). `insertCategory`/`updateCategory` di `db.ts` menerima field tersebut.
+- **`compute503020Allocation(summary, bucketMap?)`** memakai bucket manual bila ada, fallback ke heuristik nama; tambah `manualCount`.
+- **UI:** select bucket di form tambah & edit kategori (desktop + mobile), chip label di daftar kategori; kartu 50/30/20 di `/cashflow` menampilkan jumlah kategori manual + link "Atur klasifikasi kategori" ke `/settings#categories`.
+- **Testing:** 2 test baru di `cashflow-analytics.test.ts` (override manual menang atas heuristik + invalid bucket diabaikan), 1 ekspektasi lama di `api.test.ts` diperbarui (`bucket: ''`). Suite **1086/1086 hijau** (136 file), `npm run build` Complete.
+- **Deploy:** PM2 clean rebuild, online, CSS `/_astro/achievements.BsFs65Ka.css` → 200, kolom `bucket` ada di DB live.
+- **Catatan:** PR #468 OPEN (merge butuh approval; `cron_mode: deny` memblokir `gh pr merge` di cron). Deploy dilakukan dari branch yang sama (`feat/innovation-503020-manual-buckets`). PR lama #462–#467 masih OPEN.
 ## 2026-12-23 — Inovasi harian: deteksi perubahan nominal tagihan rutin
 
 ### Hasil

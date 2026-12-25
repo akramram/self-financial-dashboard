@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   classifyCategory503020,
+  normalizeBucket503020,
   compute503020Allocation,
   computeMultiPeriodCashflow,
   computeCashflowMetrics,
@@ -35,6 +36,36 @@ describe('cashflow-analytics helper module', () => {
       expect(classifyCategory503020('Transportasi')).toBe('needs');
       expect(classifyCategory503020('Zakat')).toBe('needs');
       expect(classifyCategory503020('Peliharaan')).toBe('needs');
+    });
+  });
+
+  describe('compute503020Allocation manual bucket overrides', () => {
+    it('uses manual bucket over the name heuristic and counts overrides', () => {
+      const res = compute503020Allocation(
+        {
+          period_id: 3,
+          month: 'December 2026',
+          date: '2026-12-21',
+          income: 10000000,
+          outcome: { cash: 5000000, credit_payment: 0, credit_expenses: 0, total: 5000000 },
+          savings: 5000000,
+          savings_rate_pct: 50,
+          networth: 50000000,
+          category_totals: { Makanan: 4000000, Kopi: 1000000 },
+        },
+        { makanan: 'wants', kopi: 'invalid-bucket' }
+      );
+      // Makanan ditebak 'needs' oleh heuristik, tapi manual bilang 'wants'
+      expect(res.wantsAmount).toBe(4000000);
+      expect(res.needsAmount).toBe(1000000);
+      expect(res.manualCount).toBe(1);
+    });
+
+    it('ignores unknown bucket values so heuristic still applies', () => {
+      expect(normalizeBucket503020('savings')).toBe('savings');
+      expect(normalizeBucket503020(' WANTS ')).toBe('wants');
+      expect(normalizeBucket503020('nope')).toBeNull();
+      expect(normalizeBucket503020(undefined)).toBeNull();
     });
   });
 
