@@ -1,5 +1,16 @@
 # Iteration Log
 
+## 2026-12-23 — Inovasi harian: deteksi perubahan nominal tagihan rutin
+
+### Hasil
+- **Gap nyata:** halaman Recurring hanya menampilkan nominal template. Kalau tagihan rutin (internet, listrik, langganan) diam-diam berubah nominal, tidak ada yang memberi sinyal — dashboard tetap memakai angka template lama.
+- **`src/lib/recurring-drift.ts` (baru, pure):** `detectBillDrift()` membandingkan median jendela 3 periode terakhir vs median 3 periode sebelumnya per judul tagihan rutin aktif; ambang 5% (derau diabaikan). Fallback ke nominal template bila pembayaran baru 1–3 periode. Output: `direction`, `delta`, `pct`, `sinceMonth` (periode pertama di jendela terbaru yang sudah keluar dari baseline), total kenaikan/penurunan per periode.
+- **`GET /api/recurring-drift`:** query server-side (template aktif + SUM transaksi `done=1` per judul/periode, cocok judul ter-normalisasi), mengembalikan hasil `detectBillDrift`.
+- **`RecurringPriceDriftPanel.tsx`:** panel di `/recurring` (di bawah Komitmen Cicilan) — loading skeleton, error state, empty state ("Semua stabil"), chip total naik (coral) / turun (mint), baris daftar dengan badge persen + arah. Data live Desember 2026: **Internet turun 22,7% (IDR 358.483 → 277.000, -IDR 81.483/periode, sejak Oktober 2026)**; 10 dari 11 tagihan rutin lain stabil.
+- **Antislop:** palet existing (coral/mint/gold), kontras AA light + dark (rasio terukur ≥ 5:1), tanpa em dash, semua state ada, tanpa dekorasi.
+- **Testing:** `recurring-drift.test.tsx` 12 test (median tahan lonjakan, ambang 5%, penurunan berkelanjutan + `sinceMonth`, fallback template, judul tanpa pembayaran, komponen render/stabil/error/empty). `tsc --noEmit` 0 error, `npm run build` Complete. Satu kegagalan suite pre-existing: `budget-pace-burn-rate.test.tsx` (tanggal-dependent, tidak terkait perubahan ini).
+- **Verifikasi headless (390px):** panel tampil, `docOverflow:false`, teks utuh; light + dark sama-sama terbaca.
+- **Git workflow:** branch `feat/innovation-recurring-drift` → PR → merged; deploy PM2 clean rebuild.
 ## 2026-12-22 — Inovasi harian: kartu "Pace vs periode lalu" + transaksi email masuk periode yang benar
 
 ### Hasil
