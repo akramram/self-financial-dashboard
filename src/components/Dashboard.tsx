@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import type { Transaction, NetworthRecord, MonthlySummary, Category, RecurringTransaction } from '../lib/data';
 import { formatIdr, getActivePeriod } from '../lib/utils';
+import { latestLiveSummary } from '../lib/period-days';
 import { updateTransactionApi, deleteTransactionApi, toggleTransactionDoneApi, repeatTransactionApi, fetchCategories, fetchRecurringTransactions, fetchTransactions } from '../lib/api';
 import { showDeleteUndoToast } from '../lib/undo';
 import { onDataChanged, notifyDataChanged } from '../lib/dataSync';
@@ -39,6 +40,7 @@ import CategoryTrendChart from './CategoryTrendChart';
 import SavingsRateChart from './SavingsRateChart';
 import OutcomeBarChart from './OutcomeBarChart';
 import PeriodVsAverage from './PeriodVsAverage';
+import PeriodPaceCompare from './PeriodPaceCompare';
 import DailyBudgetIndicator from './DailyBudgetIndicator';
 import SafeToSpend from './SafeToSpend';
 import TopMerchantsMini from './TopMerchantsMini';
@@ -134,8 +136,8 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
 
   const isAllTime = filterAllTime;
   const activeSummary = useMemo(() => {
-    if (isAllTime) return summaries[summaries.length - 1];
-    return summaries.find(s => s.period_id === filterPeriodId) ?? summaries[summaries.length - 1];
+    if (isAllTime) return latestLiveSummary(summaries);
+    return summaries.find(s => s.period_id === filterPeriodId) ?? latestLiveSummary(summaries);
   }, [filterPeriodId, summaries, isAllTime]);
 
   const filteredSummaries = useMemo(() => isAllTime ? summaries : summaries.filter(s => s.period_id === filterPeriodId), [filterPeriodId, summaries, isAllTime]);
@@ -438,6 +440,15 @@ export default function Dashboard({ transactions: txProps, networth: nwProps, su
               transactions={filteredTransactions}
             />
           </GlassCard>
+
+          {/* Pace vs periode lalu — hari ke-N yang sama, apple to apple */}
+          {activeSummary && (
+            <PeriodPaceCompare
+              transactions={localTransactions}
+              summaries={summaries}
+              activeMonth={activeSummary.month}
+            />
+          )}
 
           {/* Daily Budget Indicator */}
           <GlassCard className="mb-4">

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getMonthlySummary, getCategories, getNetworth, db } from '../../../lib/db';
+import { latestLiveSummary } from '../../../lib/period-days';
 import { computeHealthSummary } from '../../../lib/health-engine';
 
 export const GET: APIRoute = async ({ url }) => {
@@ -33,12 +34,17 @@ export const GET: APIRoute = async ({ url }) => {
   }
 
   const parsedPeriodId = periodIdParam ? parseInt(periodIdParam, 10) : null;
+  // No explicit target → newest kicked-off period (a not-yet-kicked-off period
+  // would score a 0-income month and tank the grade).
+  const defaultTargetId = !monthParam && !parsedPeriodId
+    ? latestLiveSummary(summaries)?.period_id ?? null
+    : null;
   const result = computeHealthSummary({
     summaries,
     categories,
     networth,
     targetMonth: monthParam,
-    targetPeriodId: parsedPeriodId,
+    targetPeriodId: parsedPeriodId ?? defaultTargetId,
   });
 
   if (!result) {

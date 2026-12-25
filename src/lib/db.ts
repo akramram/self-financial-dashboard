@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
 import path from 'path';
 import { computePeriodDayInfo } from './period-days';
+import { periodForDate } from './utils';
 
 const DB_PATH = path.resolve('./data/financial.db');
 
@@ -145,6 +146,7 @@ export function initSchema() {
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN end_date TEXT'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN created_at TEXT DEFAULT CURRENT_TIMESTAMP'); } catch (_) { /* already exists */ }
   try { db.exec('ALTER TABLE recurring_transactions ADD COLUMN goal_id INTEGER REFERENCES goals(id)'); } catch (_) { /* already exists */ }
+  try { db.exec(`ALTER TABLE categories ADD COLUMN bucket TEXT DEFAULT ''`); } catch (_) { /* already exists */ }
 
   // Goal contribution ledger: one row per (goal, recurring, period) — idempotent kickoff
   db.exec(`
@@ -835,20 +837,21 @@ export function ensureCategory(name: string): number | null {
   return result.lastInsertRowid as number;
 }
 
-export function insertCategory(cat: { name: string; color: string; monthly_limit?: number }) {
+export function insertCategory(cat: { name: string; color: string; monthly_limit?: number; bucket?: string }) {
   const stmt = db.prepare(`
-    INSERT INTO categories (name, color, monthly_limit)
-    VALUES (@name, @color, @monthly_limit)
+    INSERT INTO categories (name, color, monthly_limit, bucket)
+    VALUES (@name, @color, @monthly_limit, @bucket)
   `);
   const result = stmt.run({
     name: cat.name,
     color: cat.color,
     monthly_limit: cat.monthly_limit ?? 0,
+    bucket: cat.bucket ?? '',
   });
   return result.lastInsertRowid as number;
 }
 
-export function updateCategory(id: number, cat: Partial<{ name: string; color: string; monthly_limit: number }>) {
+export function updateCategory(id: number, cat: Partial<{ name: string; color: string; monthly_limit: number; bucket: string }>) {
   const fields = Object.keys(cat).filter((k) => k !== 'id');
   if (fields.length === 0) return;
   const setClause = fields.map((f) => `${f} = @${f}`).join(', ');
@@ -3916,14 +3919,20 @@ export interface BudgetPaceResult {
 export function getBudgetPace(periodId?: number): BudgetPaceResult {
   // Resolve period
   const activePeriod = getActivePeriod();
-  // Gap between salary day and month kickoff: no period covers today yet.
-  // Fall back to the most recent period that has already started instead of an empty result.
-  const fallbackPeriod = !periodId && !activePeriod
-    ? (db.prepare(`SELECT * FROM periods WHERE start_date <= date('now', 'localtime') ORDER BY start_date DESC LIMIT 1`).get() as any)
+  // A period only counts as live once it was kicked off (monthly_income row).
+  // An approved email or manual transaction can create the period row early;
+  // rendering that as active would zero every ratio on the page.
+  const activeLive = activePeriod && db.prepare('SELECT 1 FROM monthly_income WHERE period_id = ?').get(activePeriod.id)
+    ? activePeriod
+    : null;
+  // Gap between salary day and month kickoff: no kicked-off period covers today
+  // yet. Fall back to the most recent started period instead of an empty result.
+  const fallbackPeriod = !periodId && !activeLive
+    ? (db.prepare(`SELECT * FROM periods WHERE start_date <= date('now', 'localtime') AND id IN (SELECT period_id FROM monthly_income) ORDER BY start_date DESC LIMIT 1`).get() as any)
     : null;
   const period = periodId
     ? (db.prepare('SELECT * FROM periods WHERE id = ?').get(periodId) as any)
-    : (activePeriod ?? fallbackPeriod);
+    : (activeLive ?? fallbackPeriod);
 
   const available_periods: BudgetPacePeriodOption[] = db.prepare(`
     SELECT id, month, start_date, end_date
@@ -3934,7 +3943,7 @@ export function getBudgetPace(periodId?: number): BudgetPaceResult {
     month: p.month,
     start_date: p.start_date,
     end_date: p.end_date,
-    is_active: activePeriod ? p.id === activePeriod.id : false,
+    is_active: activeLive ? p.id === activeLive.id : false,
   }));
 
   if (!period) {
@@ -4153,7 +4162,7 @@ export function getBudgetPace(periodId?: number): BudgetPaceResult {
 
   return {
     period_id: period.id,
-    is_fallback_period: !periodId && !activePeriod,
+    is_fallback_period: !periodId && !activeLive,
     period_label: period.month,
     start_date: period.start_date,
     end_date: period.end_date,
@@ -4723,15 +4732,22 @@ export function approvePendingEmailTx(
   // normalize to HH:mm before building the timestamp, otherwise the double
   // seconds ("T10:25:00:00") makes Date() throw Invalid time value.
   const hhmm = (edits.time || row.tx_time || '00:00').slice(0, 5);
-  const [y, m] = day.split('-').map(Number);
-  const month = `${MONTH_NAMES[m - 1]} ${y}`;
+  // Salary period, not calendar month: a day >= 21 belongs to NEXT month's
+  // period (Dec 21 → "January 2027"). Reading the calendar month instead filed
+  // every 21st..31st approval into the period that had just closed.
+  const periodLabel = periodForDate(day);
+  if (!periodLabel) throw new Error(`Invalid transaction date: ${day}`);
+  const month = `${periodLabel.month} ${periodLabel.year}`;
   const period_id = ensurePeriod(month);
+  const periodMonthIdx = MONTH_NAMES.indexOf(periodLabel.month) + 1;
   const localTs = new Date(`${day}T${hhmm}:00`);
   const created_time = isNaN(localTs.getTime()) ? new Date().toISOString() : localTs.toISOString();
 
   const txId = insertTransaction({
     period_id,
-    date: `${y}-${String(m).padStart(2, '0')}-21`,
+    // Period marker: 21st of the month the period is named after (the same
+    // value useTransactionForm writes for this period).
+    date: `${periodLabel.year}-${String(periodMonthIdx).padStart(2, '0')}-21`,
     title: edits.title || row.merchant || 'Transaksi Kartu Kredit Jenius',
     category: edits.category || 'Others',
     amount: edits.amount ?? row.amount,

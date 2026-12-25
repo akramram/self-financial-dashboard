@@ -25,6 +25,17 @@ const PRESET_COLORS = [
   '#f43f5e', '#78716c', '#475569',
 ];
 
+const BUCKET_OPTIONS = [
+  { value: '', label: 'Auto (tebak dari nama)' },
+  { value: 'needs', label: 'Needs (Kebutuhan)' },
+  { value: 'wants', label: 'Wants (Keinginan)' },
+  { value: 'savings', label: 'Savings (Tabungan & Investasi)' },
+];
+
+function bucketLabel(bucket?: string) {
+  return BUCKET_OPTIONS.find((o) => o.value === (bucket || ''))?.label ?? '';
+}
+
 export default function CategorySettings() {
   const { confirm: confirmAction } = useConfirm();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -35,10 +46,11 @@ export default function CategorySettings() {
   const [editForm, setEditForm] = useState<Partial<Category>>({});
 
   const [isAdding, setIsAdding] = useState(false);
-  const [addForm, setAddForm] = useState<{ name: string; color: string; monthly_limit: string }>({
+  const [addForm, setAddForm] = useState<{ name: string; color: string; monthly_limit: string; bucket: string }>({
     name: '',
     color: '#10b981',
     monthly_limit: '',
+    bucket: '',
   });
   const [mergeSource, setMergeSource] = useState<Category | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState('');
@@ -77,6 +89,7 @@ export default function CategorySettings() {
         name: editForm.name,
         color: editForm.color,
         monthly_limit: editForm.monthly_limit ?? 0,
+        bucket: editForm.bucket || '',
       });
       setEditingId(null);
       setEditForm({});
@@ -112,8 +125,9 @@ export default function CategorySettings() {
         name: addForm.name.trim(),
         color: addForm.color,
         monthly_limit: addForm.monthly_limit ? Number(addForm.monthly_limit) : 0,
+        bucket: addForm.bucket,
       });
-      setAddForm({ name: '', color: '#10b981', monthly_limit: '' });
+      setAddForm({ name: '', color: '#10b981', monthly_limit: '', bucket: '' });
       setIsAdding(false);
       setError('');
       await loadCategories();
@@ -250,6 +264,20 @@ export default function CategorySettings() {
               </div>
             </div>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">50/30/20 Bucket</Label>
+              <select
+                value={addForm.bucket}
+                onChange={(e) => setAddForm((p) => ({ ...p, bucket: e.target.value }))}
+                className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-slate-900 dark:text-white"
+              >
+                {BUCKET_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+          </div>
           <div className="flex justify-end gap-2 pt-1">
             <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setIsAdding(false)}>
               Cancel
@@ -354,6 +382,16 @@ export default function CategorySettings() {
                           onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
                           className="h-8 text-xs"
                         />
+                        <select
+                          aria-label="50/30/20 bucket"
+                          value={editForm.bucket || ''}
+                          onChange={(e) => setEditForm((p) => ({ ...p, bucket: e.target.value }))}
+                          className="mt-1.5 h-8 w-full rounded-lg border border-border bg-background px-2 text-xs text-slate-900 dark:text-white"
+                        >
+                          {BUCKET_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                          ))}
+                        </select>
                       </TableCell>
                       <TableCell>
                         <Input
@@ -386,6 +424,11 @@ export default function CategorySettings() {
                     </TableCell>
                     <TableCell className="font-semibold text-slate-900 dark:text-white">
                       {cat.name}
+                      {cat.bucket && (
+                        <span className="ml-2 align-middle text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                          {bucketLabel(cat.bucket)}
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs">
                       {cat.monthly_limit > 0 ? (
@@ -468,6 +511,19 @@ export default function CategorySettings() {
                       onChange={(e) => setEditForm((p) => ({ ...p, color: e.target.value }))}
                       className="h-9 w-full rounded-lg cursor-pointer border border-border p-0.5 bg-background"
                     />
+                    <div className="col-span-2 space-y-1">
+                      <Label className="text-xs">50/30/20 Bucket</Label>
+                      <select
+                        aria-label="50/30/20 bucket"
+                        value={editForm.bucket || ''}
+                        onChange={(e) => setEditForm((p) => ({ ...p, bucket: e.target.value }))}
+                        className="h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-slate-900 dark:text-white"
+                      >
+                        {BUCKET_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <div className="flex justify-end gap-2 pt-1">
                     <Button size="sm" variant="secondary" className="h-9 text-xs px-3" onClick={cancelEdit}>
@@ -493,6 +549,7 @@ export default function CategorySettings() {
                     </p>
                     <p className="text-xs text-muted-foreground font-mono">
                       {cat.monthly_limit > 0 ? formatIdr(cat.monthly_limit) : 'No limit'}
+                      {cat.bucket ? ` · ${bucketLabel(cat.bucket)}` : ''}
                     </p>
                   </div>
                 </div>
