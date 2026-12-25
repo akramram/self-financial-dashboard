@@ -1,5 +1,18 @@
 # Iteration Log
 
+## 2026-12-26 — Inovasi harian: rilis tiga fitur backlog yang tertahan
+
+### Hasil
+- **Gap nyata (delivery):** pipeline harian 22–24 Des menghasilkan tiga PR hijau tapi tidak pernah di-merge, jadi tiga fitur sudah selesai dan teruji namun tidak pernah terlihat user. Hari ini dipakai untuk merilis ketiganya, bukan menambah fitur baru di atas tumpukan yang belum terkirim.
+- **Yang dirilis:**
+  - PR #466 — kartu "Pace vs periode lalu" (bandingkan belanja periode ini vs periode lalu di titik hari yang sama) + `approvePendingEmailTx()` kini memakai `periodForDate()` jadi transaksi email bertanggal 21–31 masuk periode yang benar; `latestLiveSummary()` membuat periode tanpa `monthly_income` tidak dianggap aktif (health, fire, safe-to-spend ikut konsisten).
+  - PR #467 — deteksi drift nominal tagihan rutin (`detectBillDrift`, `/api/recurring-drift`, panel di `/recurring`).
+  - PR #468 — klasifikasi 50/30/20 manual per kategori di `/cashflow`.
+- **Konflik selama merge:** hanya `ITERATION_LOG.md` (tiga entri di posisi atas) — diselesaikan dengan mempertahankan ketiganya urut kronologis. `src/lib/db.ts` auto-merge bersih.
+- **Verifikasi:** `npx vitest run` **1118/1118 hijau** (140 file), `npx tsc --noEmit` 0 error, `npm run build` Complete, deploy PM2 clean rebuild (stop → rm -rf dist → build → start ecosystem → save).
+- **Catatan backlog:** PR #462, #463, #464 masih `CONFLICTING` (perlu rebase manual atau ditutup). Tidak ada issue open.
+- **Git workflow:** satu PR integrasi `chore/land-backlog-2026-12-26` yang memuat merge commit ketiga PR; begitu masuk main, GitHub menandai #466/#467/#468 merged otomatis.
+
 ## 2026-12-24 — Inovasi harian: klasifikasi 50/30/20 manual per kategori
 
 ### Hasil
