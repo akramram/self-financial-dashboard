@@ -92,6 +92,21 @@ describe('PeriodPaceCompare', () => {
     expect(screen.getByText(/Lebih hemat IDR 60\.000 \(-60%\)/)).toBeInTheDocument();
   });
 
+  it('never claims a "Lebih hemat -100%" verdict when nothing is paid yet', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 26, 9, 0, 0)); // day 6, no cash-out this period
+    render(
+      <PeriodPaceCompare
+        summaries={SUMMARIES}
+        activeMonth="January 2027"
+        transactions={[mk({ id: 2, period_id: 46, amount: 13_156_801, created_time: iso(2026, 11, 21) })]}
+      />,
+    );
+    expect(screen.getByText('Belum ada pengeluaran tunai di periode ini')).toBeInTheDocument();
+    expect(screen.queryByText(/Lebih hemat/)).toBeNull();
+    expect(screen.queryByText(/sejauh ini/)).toBeNull();
+  });
+
   it('keeps one decimal for sub-10% gaps so 0,4% never reads as 0%', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 22, 9, 0, 0));

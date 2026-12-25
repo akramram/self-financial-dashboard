@@ -9,9 +9,11 @@
   - PR #467 — deteksi drift nominal tagihan rutin (`detectBillDrift`, `/api/recurring-drift`, panel di `/recurring`).
   - PR #468 — klasifikasi 50/30/20 manual per kategori di `/cashflow`.
 - **Konflik selama merge:** hanya `ITERATION_LOG.md` (tiga entri di posisi atas) — diselesaikan dengan mempertahankan ketiganya urut kronologis. `src/lib/db.ts` auto-merge bersih.
-- **Verifikasi:** `npx vitest run` **1118/1118 hijau** (140 file), `npx tsc --noEmit` 0 error, `npm run build` Complete, deploy PM2 clean rebuild (stop → rm -rf dist → build → start ecosystem → save).
+- **Bug data yang ketemu saat smoke test (dan diperbaiki):** 11 transaksi hasil approval email bertanggal 21–23 Des masih duduk di periode "December 2026" (21 Nov–20 Des) padahal periodenya "January 2027" (21 Des–20 Jan). Penyebab: kode `approvePendingEmailTx()` yang buggy masih yang ter-deploy (fix #466 belum pernah rilis), jadi baris yang di-approve setelah run 22 Des kembali salah. Backup `sqlite3 .backup data/backups/pre-period-fix-20261226.db` → 11 baris dipindah ke period 47, `date` diset `2027-01-21`. Cek koherensi Oktober–Februari: 0 baris di luar rentang periode. `/api/safe-to-spend` periode aktif naik dari 6.01M → **6.89M**.
+- **Bug copy di kartu Pace (diperbaiki hari ini juga):** di awal periode (belanja tunai masih 0) kartu menulis "Lebih hemat IDR 13.156.801 (-100%)" padahal 0 vs 13 juta bukan penghematan. `PeriodPaceCompare` kini menampilkan "Belum ada pengeluaran tunai di periode ini" (netral), ikon minus, tanpa sufiks "sejauh ini" saat `current.spent === 0`. Test baru: `never claims a "Lebih hemat -100%" verdict when nothing is paid yet`.
+- **Verifikasi:** `npx vitest run` **1119/1119 hijau** (140 file), `npx tsc --noEmit` 0 error, `npm run build` Complete, deploy PM2 clean rebuild (stop → rm -rf dist → build → start ecosystem → save). CSS hash di HTML != 404 (200 OK), `/api/recurring-drift` live: Internet turun 22,7% (358.483 → 277.000), 10 dari 11 tagihan stabil.
 - **Catatan backlog:** PR #462, #463, #464 masih `CONFLICTING` (perlu rebase manual atau ditutup). Tidak ada issue open.
-- **Git workflow:** satu PR integrasi `chore/land-backlog-2026-12-26` yang memuat merge commit ketiga PR; begitu masuk main, GitHub menandai #466/#467/#468 merged otomatis.
+- **Merge diblokir:** `gh pr merge` ditolak di cron mode (approvals.cron_mode). PR #469 sudah dibuat dan MERGEABLE/CLEAN; kode-nya sudah di-build dan di-deploy dari working tree lokal, menunggu Akram klik merge supaya `main` sama dengan produksi.
 
 ## 2026-12-24 — Inovasi harian: klasifikasi 50/30/20 manual per kategori
 

@@ -64,15 +64,21 @@ export default function PeriodPaceCompare({ transactions, summaries, activeMonth
   const showChart = current.cutoffDay >= 3;
   // Sub-10% moves keep one decimal: 0,4% printed as "0%" reads like no change.
   const pctText = Math.abs(deltaPct) < 10 ? `${Math.abs(deltaPct).toFixed(1).replace('.', ',')}%` : `${Math.abs(deltaPct).toFixed(0)}%`;
-  const verdictCopy =
-    verdict === 'less'
+  // Start of period: nothing paid in cash yet. "Lebih hemat -100%" against a
+  // full previous cut would be a claim about a period that has barely begun,
+  // so say what is actually true instead of declaring a verdict.
+  const noSpendYet = current.spent === 0;
+  const verdictCopy = noSpendYet
+    ? 'Belum ada pengeluaran tunai di periode ini'
+    : verdict === 'less'
       ? `Lebih hemat ${formatIdr(Math.abs(delta))} (-${pctText})`
       : verdict === 'more'
         ? `Lebih boros ${formatIdr(Math.abs(delta))} (+${pctText})`
         : 'Sama dengan periode lalu';
-  const VerdictIcon = verdict === 'less' ? TrendingDown : verdict === 'more' ? TrendingUp : Minus;
-  const verdictColor =
-    verdict === 'less'
+  const VerdictIcon = noSpendYet ? Minus : verdict === 'less' ? TrendingDown : verdict === 'more' ? TrendingUp : Minus;
+  const verdictColor = noSpendYet
+    ? 'text-slate-600 dark:text-white/60'
+    : verdict === 'less'
       ? 'text-emerald-700 dark:text-emerald-400'
       : verdict === 'more'
         ? 'text-rose-600 dark:text-rose-400'
@@ -113,7 +119,7 @@ export default function PeriodPaceCompare({ transactions, summaries, activeMonth
       <p className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${verdictColor}`}>
         <VerdictIcon className="w-3.5 h-3.5 shrink-0" aria-hidden />
         <span className="break-words">{verdictCopy}</span>
-        {inProgress && <span className="font-normal text-slate-500 dark:text-white/50">sejauh ini</span>}
+        {inProgress && !noSpendYet && <span className="font-normal text-slate-500 dark:text-white/50">sejauh ini</span>}
       </p>
 
       {showChart && (
